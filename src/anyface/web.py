@@ -308,6 +308,10 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
         def do_GET(self) -> None:
             self.send(app.check_request("GET", self.headers) or app.handle_get(self.path))
 
+        def do_HEAD(self) -> None:
+            # Link checkers and uptime monitors use HEAD: same headers as GET, no body.
+            self.send(app.check_request("GET", self.headers) or app.handle_get(self.path), with_body=False)
+
         def do_POST(self) -> None:
             rejected = app.check_request("POST", self.headers)
             if rejected:
@@ -328,14 +332,15 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
             body = self.rfile.read(length)
             self.send(app.handle_post(self.path, self.headers.get("Content-Type", ""), body))
 
-        def send(self, response: Response) -> None:
+        def send(self, response: Response, with_body: bool = True) -> None:
             self.send_response(response.status)
             self.send_header("Content-Type", response.content_type)
             self.send_header("Content-Length", str(len(response.body)))
             for key, value in SECURITY_HEADERS + response.headers:
                 self.send_header(key, value)
             self.end_headers()
-            self.wfile.write(response.body)
+            if with_body:
+                self.wfile.write(response.body)
 
     return Handler
 
