@@ -8,16 +8,18 @@ import types
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 EMPTY = inspect.Parameter.empty
 
-SIMPLE_KINDS = {str: "str", int: "int", float: "float", bool: "bool", Path: "path"}
+SIMPLE_KINDS = {str: "str", int: "int", float: "float", bool: "bool", Path: "path", datetime: "datetime", date: "date"}
 LIST_ITEM_KINDS = {"str", "int", "float", "path"}
 
 TRUE_WORDS = {"true", "yes", "y", "1", "on"}
 FALSE_WORDS = {"false", "no", "n", "0", "off"}
+DATETIME_FRACTION = re.compile(r"^(\d{4}-\d{2}-\d{2}.\d{2}:\d{2}:\d{2})[.,]([0-9]+)")
 
 
 class ConversionError(ValueError):
@@ -179,6 +181,23 @@ def convert_value(value: Any, kind: str, name: str, choices: tuple[Any, ...] = (
             return float(value)
         if kind == "path":
             return Path(value)
+        if kind == "datetime":
+            if isinstance(value, datetime):
+                return value
+            if isinstance(value, str):
+                # Python 3.10 only accepts 3 or 6 fraction digits and no "Z", so both are normalized first.
+                value = DATETIME_FRACTION.sub(lambda match: f"{match[1]}.{match[2][:6].ljust(6, '0')}", value)
+                if value.endswith("Z"):
+                    parsed = datetime.fromisoformat(value[:-1] + "+00:00")
+                    # A date with no time, such as "2026-12-08Z", parses without its offset.
+                    if parsed.tzinfo is None:
+                        raise ValueError(f"Invalid UTC timestamp: {value!r}")
+                    return parsed
+            return datetime.fromisoformat(value)
+        if kind == "date":
+            if isinstance(value, date) and not isinstance(value, datetime):
+                return value
+            return date.fromisoformat(value)
         return str(value)
     except (TypeError, ValueError) as error:
         raise ConversionError(f"{name}: {error}") from None

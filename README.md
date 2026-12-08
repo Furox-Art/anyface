@@ -197,10 +197,14 @@ app.run(["--web", "--port", "9000"])
 | `str`, `int`, `float` | value | text or number box | string, integer, number |
 | `bool` | `--flag` / `--no-flag` | checkbox | boolean |
 | `Path` | file path | file upload | string path |
+| `datetime.date` | `2026-12-08` | date picker | string (`date`) |
+| `datetime.datetime` | `2026-12-08T14:30:00Z` | local date and time picker | string (`date-time`) |
 | `Literal["a", "b"]` or an `Enum` | one of the choices | dropdown | enum |
 | `list[str]`, `list[int]`, `list[float]` | several values | one item per line | array |
 | `list[Path]` | several paths | multi-file upload | array of paths |
 | `X \| None` or `Optional[X]` | optional | optional | nullable |
+
+Datetimes are passed on with or without a timezone, as given. The web picker has no timezone, so it starts blank for a timezone-aware default, and a blank field uses that default.
 
 `async def` functions work in every interface. Parameters without a type hint are treated as `str`, or take the type of their default value.
 

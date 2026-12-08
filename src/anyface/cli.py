@@ -10,6 +10,8 @@ from anyface.spec import ConversionError, FunctionSpec, Param, choice_label
 # A space keeps this name apart from every possible Python parameter name.
 COMMAND_DEST = "anyface command"
 
+DATE_FORMATS = {"date": "YYYY-MM-DD", "datetime": "YYYY-MM-DDTHH:MM[:SS][Z or +HH:MM]"}
+
 SERVER_HINT = "Run with --web for a browser form, --api for a REST API or --mcp for an MCP server."
 
 
@@ -88,6 +90,8 @@ def add_argument(parser: argparse.ArgumentParser, param: Param) -> None:
 
 def describe(param: Param) -> str | None:
     parts = [param.help] if param.help else []
+    if param.kind in DATE_FORMATS:
+        parts.append(f"(format: {DATE_FORMATS[param.kind]})")
     if not param.required and param.default is not None and param.kind != "bool":
         default = param.default
         shown = ", ".join(map(str, default)) if isinstance(default, (list, tuple)) else choice_label(default)
