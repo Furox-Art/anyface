@@ -223,13 +223,28 @@ anyface is built for running your own functions on your own machine, and the def
 | Listens on `127.0.0.1` only | Other machines on the network reaching your functions |
 | Rejects requests not addressed to localhost | DNS rebinding, where a malicious site points its domain at your machine |
 | Same-origin check on form submissions | Cross-site request forgery from other websites |
+| Optional token with `--token-env` | Strangers running your functions on a shared network |
 | JSON-only REST API | HTML forms on other sites calling the API |
 | Private upload folder, deleted on shutdown | Uploads escaping their folder, and leftover files |
 | 200 MB request limit | A single request exhausting memory |
 | Download-only files, strict CSP, `nosniff`, no framing | Returned HTML or SVG files running scripts, and clickjacking |
 
+### Requiring a token
+
+On a local address no login is needed. Before you listen on another address, put a token in an environment variable and pass `--token-env`:
+
+```bash
+export ANYFACE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe())')"
+python app.py --web --host 0.0.0.0 --token-env
+python app.py --api --host 0.0.0.0 --token-env ANYFACE_TOKEN
+```
+
+- The web form shows a login page and keeps you logged in with an `HttpOnly`, `SameSite=Strict` cookie that never contains the token itself.
+- The REST API wants `Authorization: Bearer <token>` on every call. The **Authorize** button in `/docs` fills it in for you.
+- The token is read only from the environment, never from the command line, where it would show up in shell history and process lists. Tokens shorter than 16 characters are refused, and comparisons run in constant time.
+
 > [!WARNING]
-> anyface has **no authentication**. If you start a server with `--host 0.0.0.0`, anyone who can reach your machine can run your functions, and anyface prints a warning when you do. `Path` parameters are real file paths, so through the REST API and MCP, the caller chooses which file your function reads.
+> Without `--token-env`, anyone who can reach a server on `--host 0.0.0.0` can run your functions, and anyface prints a warning when you do this. anyface serves plain HTTP, so on an untrusted network put a TLS proxy such as Caddy in front, or the token can be read in transit. `Path` parameters are real file paths, so through the REST API and MCP, the caller chooses which file your function reads.
 
 The full policy, and how to report a vulnerability privately, are in [SECURITY.md][security-link].
 
@@ -260,14 +275,14 @@ Windows sometimes reserves that port range. anyface reports this clearly. Choose
 You get a clear error when the function is registered, naming the parameter and its type. The `anyface` command skips that function with a note instead.
 
 **Can I deploy it publicly?**
-Only behind something that handles login, such as an authenticating reverse proxy or a VPN. See [Security](#6-security).
+Yes, with `--token-env` and behind a TLS proxy, or on a VPN. See [Requiring a token](#requiring-a-token).
 
 ## `9` [Roadmap](#9-roadmap)
 
 - [ ] Pydantic models and dataclasses as parameters
 - [ ] Progress reporting for long-running functions in the web form
 - [ ] Serving `--web` and `--api` from one process
-- [ ] Optional authentication for servers on public addresses
+- [x] Optional token authentication for servers on public addresses
 
 Suggestions are welcome in [Issues][issues-link].
 

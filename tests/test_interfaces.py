@@ -153,6 +153,51 @@ def test_web_form_blocks_other_sites_and_foreign_hosts():
     assert web.check_request("GET", {"Host": "evil.example:8080"}).status == 400
 
 
+TOKEN = "correct-horse-battery-staple"
+
+
+def test_web_form_with_a_token_asks_to_log_in():
+    web = WebApp(list(make_app().specs.values()), "Tools", token=TOKEN)
+    host = {"Host": "localhost:8000"}
+
+    assert web.guard("GET", "/", host).headers == (("Location", "/login"),)
+    assert web.guard("POST", "/run/shout", host).status == 401
+    assert web.guard("GET", "/login", host) is None
+
+    assert web.handle_post("/login", "application/x-www-form-urlencoded", b"token=guess").status == 401
+    logged_in = web.handle_post("/login", "application/x-www-form-urlencoded", f"token={TOKEN}".encode())
+    cookie = dict(logged_in.headers)["Set-Cookie"]
+    assert logged_in.status == 303 and "HttpOnly" in cookie and "SameSite=Strict" in cookie and TOKEN not in cookie
+
+    assert web.guard("GET", "/", {**host, "Cookie": cookie.split(";")[0]}) is None
+    assert web.guard("POST", "/run/shout", {**host, "Authorization": f"Bearer {TOKEN}"}) is None
+
+
+def test_rest_api_with_a_token_needs_a_bearer_header():
+    from fastapi.testclient import TestClient
+
+    from anyface.rest import create_api
+
+    client = TestClient(create_api(list(make_app().specs.values()), "Tools", token=TOKEN), base_url="http://localhost")
+
+    assert client.post("/shout", json={"text": "hi"}).status_code == 401
+    assert client.post("/shout", json={"text": "hi"}, headers={"Authorization": "Bearer nope"}).status_code == 401
+    allowed = client.post("/shout", json={"text": "hi"}, headers={"Authorization": f"Bearer {TOKEN}"})
+    assert allowed.json() == {"result": "HI"}
+    assert "HTTPBearer" in client.get("/openapi.json").json()["components"]["securitySchemes"]
+
+
+def test_short_or_missing_tokens_are_refused(monkeypatch):
+    from anyface.security import read_token
+
+    monkeypatch.setenv("ANYFACE_TOKEN", "short")
+    with pytest.raises(SystemExit, match="at least 16"):
+        read_token("ANYFACE_TOKEN")
+    monkeypatch.delenv("ANYFACE_TOKEN")
+    with pytest.raises(SystemExit, match="ANYFACE_TOKEN"):
+        read_token("ANYFACE_TOKEN")
+
+
 def test_rest_api_validates_and_runs():
     from fastapi.testclient import TestClient
 
