@@ -2,6 +2,8 @@
 
 Thanks for helping! Bug reports, ideas and pull requests are all welcome.
 
+Questions and early ideas go in [Discussions](https://github.com/Tejo0507/anyface/discussions). Issues are for bugs and agreed pieces of work. To take an issue, comment on it and it will be assigned to you.
+
 ## Set up
 
 ```text
