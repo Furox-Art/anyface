@@ -116,6 +116,39 @@ def test_web_form_remembers_an_unchecked_box():
     assert "loud=False" in page.body.decode() and " checked" not in page.body.decode()
 
 
+def test_web_health_endpoint_returns_ok_with_and_without_token():
+    web_no_token = WebApp(list(make_app().specs.values()), "Tools")
+    response = web_no_token.handle_get("/health")
+    assert response.status == 200
+    assert response.body == b'{"status": "ok"}'
+    assert response.content_type == "application/json"
+
+    web_with_token = WebApp(list(make_app().specs.values()), "Tools", token=TOKEN)
+    host = {"Host": "localhost:8000"}
+    assert web_with_token.guard("GET", "/health", host) is None
+    response = web_with_token.handle_get("/health")
+    assert response.status == 200
+    assert response.body == b'{"status": "ok"}'
+
+
+def test_rest_health_endpoint_returns_ok():
+    from fastapi.testclient import TestClient
+
+    from anyface.rest import create_api
+
+    client_no_token = TestClient(create_api(list(make_app().specs.values()), "Tools"), base_url="http://localhost")
+    response = client_no_token.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+    client_with_token = TestClient(
+        create_api(list(make_app().specs.values()), "Tools", token=TOKEN), base_url="http://localhost"
+    )
+    response = client_with_token.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
 def test_web_form_accepts_file_uploads():
     web = WebApp(list(make_app().specs.values()), "Tools")
     boundary = "XyZ"

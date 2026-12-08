@@ -30,6 +30,10 @@ def create_api(specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.
     def home() -> RedirectResponse:
         return RedirectResponse("/docs")
 
+    @api.get("/health", include_in_schema=False)
+    def health() -> JSONResponse:
+        return JSONResponse({"status": "ok"})
+
     dependencies = [Depends(token_check(token))] if token else []
     for spec in specs:
         add_route(api, spec, show_errors=is_local(bind_host), dependencies=dependencies)
