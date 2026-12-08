@@ -44,7 +44,7 @@ anyface is a **small Python framework that turns a plain, type-hinted function i
 ## `2` [Quick Start](#2-quick-start)
 
 ```bash
-pip install "anyface[all]"
+pip install "anyface-py[all]"
 ```
 
 ```python
@@ -82,11 +82,14 @@ anyface needs Python 3.10 or newer.
 ### Using pip
 
 ```bash
-pip install anyface             # CLI and web form, no dependencies
-pip install "anyface[api]"      # adds the REST API (FastAPI and Uvicorn)
-pip install "anyface[mcp]"      # adds the MCP server
-pip install "anyface[all]"      # everything
+pip install anyface-py             # CLI and web form, no dependencies
+pip install "anyface-py[api]"      # adds the REST API (FastAPI and Uvicorn)
+pip install "anyface-py[mcp]"      # adds the MCP server
+pip install "anyface-py[all]"      # everything
 ```
+
+> [!NOTE]
+> The package is called **`anyface-py`** on PyPI, because PyPI treats `anyface` as too close to an unrelated package. Everything else is `anyface`: you write `from anyface import anyface`, and the command is `anyface`.
 
 ### Development installation
 
@@ -290,8 +293,8 @@ anyface is [MIT][license-link] licensed. Copyright © 2026 Tejo Sridhar M V S.
 
 <!-- LINK GROUP -->
 
-[pypi-shield]: https://img.shields.io/pypi/v/anyface?style=flat-square&label=PyPI&color=3775A9
-[pypi-link]: https://pypi.org/project/anyface/
+[pypi-shield]: https://img.shields.io/pypi/v/anyface-py?style=flat-square&label=PyPI&color=3775A9
+[pypi-link]: https://pypi.org/project/anyface-py/
 [stars-shield]: https://img.shields.io/github/stars/Tejo0507/anyface?style=flat-square&label=stars
 [stars-link]: https://github.com/Tejo0507/anyface/stargazers
 [good-first-issue-link]: https://github.com/Tejo0507/anyface/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22

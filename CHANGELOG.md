@@ -6,7 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [0.1.0] - 2026-12-08
 
-The first public release.
+The first public release, published on PyPI as `anyface-py` (`pip install anyface-py`). The import name and the command are `anyface`.
 
 ### Added
 - `@anyface` decorator and `anyface.run()`, which turn one function into a CLI, a web form (`--web`), a REST API (`--api`) and an MCP server (`--mcp`).
