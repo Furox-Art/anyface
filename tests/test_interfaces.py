@@ -47,6 +47,17 @@ def test_cli_subcommands_options_and_output(capsys, tmp_path):
     assert '"lines": 2' in capsys.readouterr().out
 
 
+def test_cli_parameter_named_command_does_not_clash_with_subcommands(capsys):
+    app = make_app()
+
+    @app
+    def run_shell(command: str) -> str:
+        return f"ran {command}"
+
+    app.run(["run-shell", "ls"])
+    assert capsys.readouterr().out == "ran ls\n"
+
+
 def test_cli_rejects_bad_values():
     with pytest.raises(SystemExit):
         make_app().run(["shout", "hi", "--times", "many"])
