@@ -178,6 +178,7 @@ class WebApp:
             return lines or None
         if not text.strip():
             return None
+        # Text is passed on exactly as typed; only numbers, paths and choices are trimmed.
         return text if param.kind == "str" else text.strip()
 
     def save_upload(self, filename: str, content: bytes) -> Path:

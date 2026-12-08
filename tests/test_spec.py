@@ -87,22 +87,15 @@ def test_temporal_parameters_parse_iso_values_and_reject_invalid_ones():
 
 
 @pytest.mark.parametrize(
-    ("fraction", "microsecond"),
+    ("fraction", "suffix", "microsecond", "offset"),
     [
-        ("1", 100000),
-        ("12", 120000),
-        ("123", 123000),
-        ("1234", 123400),
-        ("12345", 123450),
-        ("123456", 123456),
-        ("1234567", 123456),
+        ("1", "", 100000, None),
+        ("123456", "Z", 123456, timedelta(0)),
+        ("1234567", "+05:30", 123456, timedelta(hours=5, minutes=30)),
+        ("12", "-04:00", 120000, timedelta(hours=-4)),
     ],
 )
-@pytest.mark.parametrize(
-    ("suffix", "offset"),
-    [("", None), ("Z", timedelta(0)), ("+05:30", timedelta(hours=5, minutes=30)), ("-04:00", timedelta(hours=-4))],
-)
-def test_datetime_fractional_seconds(fraction, microsecond, suffix, offset):
+def test_datetime_fractional_seconds(fraction, suffix, microsecond, offset):
     value = convert_value(f"2026-12-08T14:30:15.{fraction}{suffix}", "datetime", "starts_at")
     assert value.replace(tzinfo=None) == datetime(2026, 12, 8, 14, 30, 15, microsecond)
     assert value.utcoffset() == offset

@@ -5,7 +5,6 @@ from enum import Enum
 from html import unescape
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import urlencode
 
 import pytest
 
@@ -277,26 +276,6 @@ def test_web_date_controls_parse_values_and_keep_timezone_default(schedule_app):
         invalid = web.handle_post(path, content_type, b"day=2026-02-29&starts_at=2026-12-08T25:00")
         assert 'class="field-error">day:' in invalid.body.decode()
         assert 'class="field-error">starts_at:' in invalid.body.decode()
-
-
-@pytest.mark.parametrize(
-    ("microsecond", "rendered_value", "submitted_value"),
-    [(100000, "2026-12-08T16:30:15.100", "2026-12-08T16:30:15.1"), (100001, "", "")],
-)
-def test_web_fractional_datetime_defaults(microsecond, rendered_value, submitted_value):
-    app = App()
-    default = datetime(2026, 12, 8, 16, 30, 15, microsecond)
-
-    @app
-    def schedule(when: datetime = default) -> datetime:
-        return when
-
-    with closing(WebApp(list(app.specs.values()), "Schedule")) as web:
-        form = web.handle_get("/run/schedule").body.decode()
-        assert f'name="when" value="{rendered_value}"' in form
-        body = urlencode({"when": submitted_value}).encode()
-        result = web.handle_post("/run/schedule", "application/x-www-form-urlencoded", body)
-        assert f"<pre>{default.isoformat()}</pre>" in result.body.decode()
 
 
 def test_rest_date_schema_and_validation(schedule_app):

@@ -204,9 +204,7 @@ app.run(["--web", "--port", "9000"])
 | `list[Path]` | several paths | multi-file upload | array of paths |
 | `X \| None` or `Optional[X]` | optional | optional | nullable |
 
-The web date and time picker submits a value without a timezone and supports up to three fractional-second digits. If a default has a timezone or needs more than millisecond precision, the picker starts blank. Leave it blank to use the original default.
-
-REST and MCP preserve datetime values without a timezone, including defaults. Clients that enforce the JSON Schema `date-time` format require `Z` or a numeric UTC offset in a submitted value. Omit the field to use a timezone-free default.
+Datetimes are passed on with or without a timezone, as given. The web picker has no timezone, so it starts blank for a timezone-aware default, and a blank field uses that default.
 
 `async def` functions work in every interface. Parameters without a type hint are treated as `str`, or take the type of their default value.
 

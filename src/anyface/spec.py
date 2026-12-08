@@ -185,9 +185,11 @@ def convert_value(value: Any, kind: str, name: str, choices: tuple[Any, ...] = (
             if isinstance(value, datetime):
                 return value
             if isinstance(value, str):
+                # Python 3.10 only accepts 3 or 6 fraction digits and no "Z", so both are normalized first.
                 value = DATETIME_FRACTION.sub(lambda match: f"{match[1]}.{match[2][:6].ljust(6, '0')}", value)
                 if value.endswith("Z"):
                     parsed = datetime.fromisoformat(value[:-1] + "+00:00")
+                    # A date with no time, such as "2026-12-08Z", parses without its offset.
                     if parsed.tzinfo is None:
                         raise ValueError(f"Invalid UTC timestamp: {value!r}")
                     return parsed
