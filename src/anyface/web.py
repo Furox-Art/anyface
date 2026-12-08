@@ -133,7 +133,10 @@ class WebApp:
         if param.kind == "list":
             lines = [line.strip() for line in text.splitlines() if line.strip()]
             return lines or None
-        return text.strip() or None
+        if not text.strip():
+            return None
+        # Text is passed on exactly as typed; only numbers, paths and choices are trimmed.
+        return text if param.kind == "str" else text.strip()
 
     def save_upload(self, filename: str, content: bytes) -> Path:
         folder = self.upload_dir / secrets.token_hex(4)
@@ -164,11 +167,12 @@ class WebApp:
         errors: dict[str, str] | None = None,
         result_html: str = "",
     ) -> Response:
+        submitted = fields is not None
         fields = fields or {}
         errors = errors or {}
         back = '<header><a href="/">&larr; All functions</a></header>' if len(self.specs) > 1 else ""
         description = f'<p class="description">{escape(spec.description)}</p>' if spec.description else ""
-        inputs = "".join(render_field(param, fields, errors.get(param.name)) for param in spec.params)
+        inputs = "".join(render_field(param, fields, errors.get(param.name), submitted) for param in spec.params)
         body = (
             f"{back}<h1>{escape(title_case(spec.name))}</h1>{description}"
             f'<form class="card" method="post" action="/run/{quote(spec.name)}" enctype="multipart/form-data">'
@@ -198,7 +202,7 @@ def is_file_input(param: Param) -> bool:
     return param.kind == "path" or (param.kind == "list" and param.item_kind == "path")
 
 
-def render_field(param: Param, fields: Fields, error: str | None) -> str:
+def render_field(param: Param, fields: Fields, error: str | None, submitted: bool = False) -> str:
     label = escape(title_case(param.name))
     marker = ' <span class="required">*</span>' if param.required and param.kind != "bool" else ""
     help_html = f'<p class="help">{escape(param.help)}</p>' if param.help else ""
@@ -206,7 +210,7 @@ def render_field(param: Param, fields: Fields, error: str | None) -> str:
     name = escape(param.name)
 
     if param.kind == "bool":
-        checked = param.name in fields if fields else param.default is True
+        checked = param.name in fields if submitted else param.default is True
         control = f'<input type="checkbox" id="{name}" name="{name}"{" checked" if checked else ""}>'
         return f'<div class="field checkbox"><label for="{name}">{control} {label}</label>{help_html}{error_html}</div>'
 
@@ -304,6 +308,10 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
         def do_GET(self) -> None:
             self.send(app.check_request("GET", self.headers) or app.handle_get(self.path))
 
+        def do_HEAD(self) -> None:
+            # Link checkers and uptime monitors use HEAD: same headers as GET, no body.
+            self.send(app.check_request("GET", self.headers) or app.handle_get(self.path), with_body=False)
+
         def do_POST(self) -> None:
             rejected = app.check_request("POST", self.headers)
             if rejected:
@@ -324,14 +332,15 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
             body = self.rfile.read(length)
             self.send(app.handle_post(self.path, self.headers.get("Content-Type", ""), body))
 
-        def send(self, response: Response) -> None:
+        def send(self, response: Response, with_body: bool = True) -> None:
             self.send_response(response.status)
             self.send_header("Content-Type", response.content_type)
             self.send_header("Content-Length", str(len(response.body)))
             for key, value in SECURITY_HEADERS + response.headers:
                 self.send_header(key, value)
             self.end_headers()
-            self.wfile.write(response.body)
+            if with_body:
+                self.wfile.write(response.body)
 
     return Handler
 

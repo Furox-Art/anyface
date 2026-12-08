@@ -3,6 +3,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
+from anyface.output import to_jsonable
 from anyface.spec import FunctionSpec, Param
 
 JSON_TYPES = {"str": str, "int": int, "float": float, "bool": bool, "path": str}
@@ -20,13 +21,8 @@ def json_type(param: Param) -> Any:
 
 
 def json_default(param: Param) -> Any:
-    if param.required:
-        return ...
-    if isinstance(param.default, enum.Enum):
-        return param.default.name
-    if param.kind == "path" and param.default is not None:
-        return str(param.default)
-    return param.default
+    # Defaults go into the JSON schema as they are, so Path and Enum values become plain strings.
+    return ... if param.required else to_jsonable(param.default)
 
 
 def json_field(param: Param) -> Any:

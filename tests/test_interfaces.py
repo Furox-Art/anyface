@@ -47,6 +47,38 @@ def test_cli_subcommands_options_and_output(capsys, tmp_path):
     assert '"lines": 2' in capsys.readouterr().out
 
 
+def test_cli_parameter_named_command_does_not_clash_with_subcommands(capsys):
+    app = make_app()
+
+    @app
+    def run_shell(command: str) -> str:
+        return f"ran {command}"
+
+    app.run(["run-shell", "ls"])
+    assert capsys.readouterr().out == "ran ls\n"
+
+
+def test_results_are_shown_as_json_whatever_their_shape():
+    import json
+    from dataclasses import dataclass
+    from datetime import date
+
+    from anyface.output import to_text
+
+    @dataclass
+    class Report:
+        day: date
+        case: Case
+        files: tuple[Path, ...]
+
+    def numbers():
+        yield from (1, 2)
+
+    report = Report(date(2026, 12, 8), Case.lower, (Path("a.txt"),))
+    assert json.loads(to_text(report)) == {"day": "2026-12-08", "case": "lower", "files": ["a.txt"]}
+    assert json.loads(to_text(numbers())) == [1, 2]
+
+
 def test_cli_rejects_bad_values():
     with pytest.raises(SystemExit):
         make_app().run(["shout", "hi", "--times", "many"])
@@ -66,6 +98,20 @@ def test_web_form_runs_function_and_shows_errors():
 
     missing = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=&times=2")
     assert "This field is required." in missing.body.decode()
+
+    spaced = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=+a++b+&case=lower")
+    assert "<pre> a  b </pre>" in spaced.body.decode()
+
+
+def test_web_form_remembers_an_unchecked_box():
+    app = App()
+
+    @app
+    def greet(loud: bool = True) -> str:
+        return f"loud={loud}"
+
+    page = WebApp(list(app.specs.values()), "Greet").handle_post("/run/greet", "application/x-www-form-urlencoded", b"")
+    assert "loud=False" in page.body.decode() and " checked" not in page.body.decode()
 
 
 def test_web_form_accepts_file_uploads():

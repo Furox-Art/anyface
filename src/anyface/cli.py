@@ -7,6 +7,9 @@ from typing import Any
 from anyface.output import to_text
 from anyface.spec import ConversionError, FunctionSpec, Param, choice_label
 
+# A space keeps this name apart from every possible Python parameter name.
+COMMAND_DEST = "anyface command"
+
 SERVER_HINT = "Run with --web for a browser form, --api for a REST API or --mcp for an MCP server."
 
 
@@ -14,7 +17,7 @@ def run_cli(specs: list[FunctionSpec], argv: Sequence[str], prog: str) -> Any:
     parser = build_parser(specs, prog)
     args = parser.parse_args(argv)
 
-    spec = specs[0] if len(specs) == 1 else next(s for s in specs if s.cli_name == args.command)
+    spec = specs[0] if len(specs) == 1 else next(s for s in specs if s.cli_name == getattr(args, COMMAND_DEST))
     values = {param.name: getattr(args, param.name) for param in spec.params}
     result = spec.call(values)
 
@@ -36,7 +39,7 @@ def build_parser(specs: list[FunctionSpec], prog: str) -> argparse.ArgumentParse
         return parser
 
     parser = argparse.ArgumentParser(prog=prog, epilog=SERVER_HINT)
-    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    commands = parser.add_subparsers(dest=COMMAND_DEST, required=True, metavar="COMMAND")
     for spec in specs:
         command = commands.add_parser(
             spec.cli_name,
