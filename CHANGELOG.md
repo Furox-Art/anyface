@@ -4,6 +4,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- Results that are dataclasses, Pydantic models, generators, dates or times are shown as JSON instead of their Python repr.
+
+### Fixed
+- `Optional[Annotated[str, "help"]]` parameters are accepted and keep their help text.
+- A parameter named `command` no longer breaks apps that have several functions.
+- The web form keeps an unchecked box unchecked after a run, and passes text exactly as typed, including leading and trailing spaces.
+- The web form answers `HEAD` requests instead of returning 501.
+- `Path`, `Enum` and `list[Path]` defaults appear as plain strings in the OpenAPI schema, without serializer warnings.
+
 ## [0.1.0] - 2026-12-08
 
 The first public release, published on PyPI as `anyface-py` (`pip install anyface-py`). The import name and the command are `anyface`.
