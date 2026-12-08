@@ -95,11 +95,13 @@ def build_spec(func: Callable[..., Any]) -> FunctionSpec:
 
 
 def build_param(parameter: inspect.Parameter, annotation: Any, docstring_help: str) -> Param:
-    annotation, annotated_help = split_annotated(annotation)
+    annotation, outer_help = split_annotated(annotation)
     if annotation is EMPTY or annotation is Any:
         annotation = infer_type(parameter.default)
 
     annotation, optional = split_optional(annotation)
+    # Optional[Annotated[str, "help"]] keeps its help text inside the Optional.
+    annotation, inner_help = split_annotated(annotation)
     kind, base_type, choices, item_kind = classify(annotation, parameter.name)
 
     return Param(
@@ -107,7 +109,7 @@ def build_param(parameter: inspect.Parameter, annotation: Any, docstring_help: s
         kind=kind,
         base_type=base_type,
         default=parameter.default,
-        help=annotated_help or docstring_help,
+        help=outer_help or inner_help or docstring_help,
         choices=choices,
         item_kind=item_kind,
         optional=optional,

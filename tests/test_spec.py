@@ -21,6 +21,7 @@ def example(
     color: Color = Color.red,
     tags: list[str] | None = None,
     note: Optional[str] = None,  # noqa: UP045 - the old spelling must keep working
+    title: Optional[Annotated[str, "Shown on top."]] = None,  # noqa: UP045
     untyped=3,
 ):
     return locals()
@@ -38,10 +39,12 @@ def test_every_supported_type_is_classified():
         "color": "choice",
         "tags": "list",
         "note": "str",
+        "title": "str",
         "untyped": "int",
     }
     assert params["image"].required and not params["width"].required
     assert params["width"].help == "Width in pixels."
+    assert params["title"].optional and params["title"].help == "Shown on top."
     assert params["tags"].optional and params["tags"].item_kind == "str"
     assert params["color"].choice_labels == ["red", "blue"]
 
