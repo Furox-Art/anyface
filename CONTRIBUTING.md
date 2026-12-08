@@ -26,6 +26,8 @@ Never commit straight to `main`. Make one branch per change, named after what it
 
 Split the work into small commits that each make sense on their own, and write subjects in the imperative mood, such as "Add multi-file uploads to the web form". Push the branch and open a pull request. It is merged into `main` once CI passes.
 
+`main` is protected by a repository ruleset: changes only arrive through pull requests, every CI job must pass, review threads must be resolved, and force-pushes and deletion are blocked. Pull requests are merged with a merge commit, or squashed when the commits are untidy.
+
 ## Before you open a pull request
 
 ```text
@@ -74,6 +76,10 @@ anyface follows [Semantic Versioning](https://semver.org/). While it's below 1.0
    ```
 
 The release workflow then tests and builds the package, checks that the tag matches the version, publishes to PyPI through trusted publishing, and creates the GitHub release using that version's changelog notes.
+
+Release tags (`v*`) are protected: once pushed, they can't be moved or deleted, so a published version always points at the same commit. If a release goes wrong, fix it in a new patch version instead.
+
+When the CI matrix changes (for example, a new Python version), update the required checks in the "Protect main" ruleset under Settings, Rules, so the new job names are required and old ones don't block merges.
 
 ## Reporting security issues
 
