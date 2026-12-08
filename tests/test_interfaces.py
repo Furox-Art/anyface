@@ -58,6 +58,27 @@ def test_cli_parameter_named_command_does_not_clash_with_subcommands(capsys):
     assert capsys.readouterr().out == "ran ls\n"
 
 
+def test_results_are_shown_as_json_whatever_their_shape():
+    import json
+    from dataclasses import dataclass
+    from datetime import date
+
+    from anyface.output import to_text
+
+    @dataclass
+    class Report:
+        day: date
+        case: Case
+        files: tuple[Path, ...]
+
+    def numbers():
+        yield from (1, 2)
+
+    report = Report(date(2026, 12, 8), Case.lower, (Path("a.txt"),))
+    assert json.loads(to_text(report)) == {"day": "2026-12-08", "case": "lower", "files": ["a.txt"]}
+    assert json.loads(to_text(numbers())) == [1, 2]
+
+
 def test_cli_rejects_bad_values():
     with pytest.raises(SystemExit):
         make_app().run(["shout", "hi", "--times", "many"])
