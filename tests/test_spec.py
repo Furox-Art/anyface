@@ -82,8 +82,12 @@ def test_temporal_parameters_parse_iso_values_and_reject_invalid_ones():
         day.convert(datetime(2026, 12, 8, 14, 30))
     with pytest.raises(ConversionError, match="starts_at"):
         starts_at.convert("2026-12-08T25:00")
-    with pytest.raises(ConversionError, match="starts_at"):
-        starts_at.convert("2026-12-08Z")
+    assert starts_at.convert("2026-12-08t14:30z").tzinfo is timezone.utc
+    for date_with_only_an_offset in ("2026-12-08Z", "2026-12-08+05:30", "2026-12-08-05:30", "20261208+0000"):
+        with pytest.raises(ConversionError, match="needs a time"):
+            starts_at.convert(date_with_only_an_offset)
+    with pytest.raises(ConversionError, match="ISO 8601"):
+        starts_at.convert(1765200000)
 
 
 @pytest.mark.parametrize(
