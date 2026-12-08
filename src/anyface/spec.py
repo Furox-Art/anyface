@@ -20,6 +20,7 @@ LIST_ITEM_KINDS = {"str", "int", "float", "path"}
 TRUE_WORDS = {"true", "yes", "y", "1", "on"}
 FALSE_WORDS = {"false", "no", "n", "0", "off"}
 DATETIME_FRACTION = re.compile(r"^(\d{4}-\d{2}-\d{2}.\d{2}:\d{2}:\d{2})[.,]([0-9]+)")
+DATE_THEN_OFFSET = re.compile(r"^(\d{4}-\d{2}-\d{2}|\d{8})[+\-Zz]")
 
 
 class ConversionError(ValueError):
@@ -182,25 +183,35 @@ def convert_value(value: Any, kind: str, name: str, choices: tuple[Any, ...] = (
         if kind == "path":
             return Path(value)
         if kind == "datetime":
-            if isinstance(value, datetime):
-                return value
-            if isinstance(value, str):
-                # Python 3.10 only accepts 3 or 6 fraction digits and no "Z", so both are normalized first.
-                value = DATETIME_FRACTION.sub(lambda match: f"{match[1]}.{match[2][:6].ljust(6, '0')}", value)
-                if value.endswith("Z"):
-                    parsed = datetime.fromisoformat(value[:-1] + "+00:00")
-                    # A date with no time, such as "2026-12-08Z", parses without its offset.
-                    if parsed.tzinfo is None:
-                        raise ValueError(f"Invalid UTC timestamp: {value!r}")
-                    return parsed
-            return datetime.fromisoformat(value)
+            return to_datetime(value)
         if kind == "date":
-            if isinstance(value, date) and not isinstance(value, datetime):
-                return value
-            return date.fromisoformat(value)
+            return to_date(value)
         return str(value)
     except (TypeError, ValueError) as error:
         raise ConversionError(f"{name}: {error}") from None
+
+
+def to_datetime(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    if not isinstance(value, str):
+        raise TypeError(f"expected an ISO 8601 date and time, got {value!r}")
+    if DATE_THEN_OFFSET.match(value):
+        # Python reads "2026-12-08+05:30" as 05:30 with no timezone, so this is refused instead.
+        raise ValueError(f"a timezone needs a time before it, as in 2026-12-08T00:00+05:30, got {value!r}")
+    # Python 3.10 only accepts 3 or 6 fraction digits and no "Z", so both are normalized first.
+    value = DATETIME_FRACTION.sub(lambda match: f"{match[1]}.{match[2][:6].ljust(6, '0')}", value)
+    if value[-1:] in ("Z", "z"):
+        value = value[:-1] + "+00:00"
+    return datetime.fromisoformat(value)
+
+
+def to_date(value: Any) -> date:
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    if not isinstance(value, str):
+        raise TypeError(f"expected an ISO 8601 date, got {value!r}")
+    return date.fromisoformat(value)
 
 
 def pick_choice(value: Any, choices: tuple[Any, ...]) -> Any:
