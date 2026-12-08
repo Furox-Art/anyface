@@ -2,6 +2,8 @@
 
 **Write a Python function once. Get a CLI, a web form, a REST API and an MCP tool.**
 
+![anyface demo: one function becomes a CLI, a web form, a REST API and an MCP tool](docs/demo.gif)
+
 anyface reads your function's type hints, defaults and help text, and builds every interface from them. You don't write any UI or routing code, and the argument definitions can't drift apart between interfaces.
 
 ```python
