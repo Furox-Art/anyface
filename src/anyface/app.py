@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Any, Callable, Sequence, TypeVar
+
+from anyface.spec import FunctionSpec, build_spec
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+SERVER_FLAGS = ("--web", "--api", "--mcp")
+RESERVED_NAMES = {"web", "api", "mcp"}
+
+
+class App:
+    def __init__(self, title: str | None = None) -> None:
+        self.title = title
+        self.specs: dict[str, FunctionSpec] = {}
+
+    def __call__(self, func: F) -> F:
+        spec = build_spec(func)
+        if spec.name in self.specs:
+            raise ValueError(f"A function named '{spec.name}' is already registered.")
+        clashing = RESERVED_NAMES & {param.name for param in spec.params}
+        if clashing:
+            raise ValueError(f"{spec.name}(): parameter names {sorted(clashing)} are reserved by anyface.")
+        self.specs[spec.name] = spec
+        return func
+
+    def run(self, argv: Sequence[str] | None = None) -> Any:
+        argv = list(sys.argv[1:] if argv is None else argv)
+        specs = list(self.specs.values())
+        if not specs:
+            raise RuntimeError("No functions registered. Decorate at least one function with @anyface.")
+
+        title = self.title or Path(sys.argv[0]).stem or "anyface"
+
+        if not any(flag in argv for flag in SERVER_FLAGS):
+            from anyface.cli import run_cli
+
+            return run_cli(specs, argv, prog=Path(sys.argv[0]).name or "app")
+
+        options = parse_server_options(argv)
+        if options.web:
+            from anyface.web import serve_web
+
+            serve_web(specs, title, options.host, options.port)
+        elif options.api:
+            from anyface.rest import serve_api
+
+            serve_api(specs, title, options.host, options.port)
+        else:
+            from anyface.mcp_server import serve_mcp
+
+            serve_mcp(specs, title)
+        return None
+
+
+def parse_server_options(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Serve the registered functions.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--web", action="store_true", help="open a web form in the browser")
+    mode.add_argument("--api", action="store_true", help="serve a REST API with OpenAPI docs")
+    mode.add_argument("--mcp", action="store_true", help="serve an MCP server over stdio")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    return parser.parse_args(argv)

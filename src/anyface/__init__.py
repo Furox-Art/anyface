@@ -1,0 +1,18 @@
+from anyface.app import App
+from anyface.spec import ConversionError, FunctionSpec, Param, UnsupportedTypeError, build_spec
+
+__version__ = "0.1.0"
+
+anyface = App()
+run = anyface.run
+
+__all__ = [
+    "App",
+    "ConversionError",
+    "FunctionSpec",
+    "Param",
+    "UnsupportedTypeError",
+    "anyface",
+    "build_spec",
+    "run",
+]

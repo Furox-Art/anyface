@@ -1,0 +1,109 @@
+from enum import Enum
+from pathlib import Path
+from typing import Annotated, Literal, Optional
+
+import pytest
+
+from anyface.spec import ConversionError, UnsupportedTypeError, build_spec
+
+
+class Color(Enum):
+    red = 1
+    blue = 2
+
+
+def example(
+    image: Path,
+    width: Annotated[int, "Width in pixels."] = 800,
+    scale: float = 1.0,
+    loud: bool = False,
+    mode: Literal["fast", "best"] = "fast",
+    color: Color = Color.red,
+    tags: list[str] | None = None,
+    note: Optional[str] = None,
+    untyped=3,
+):
+    return locals()
+
+
+def test_every_supported_type_is_classified():
+    params = {param.name: param for param in build_spec(example).params}
+
+    assert {name: param.kind for name, param in params.items()} == {
+        "image": "path",
+        "width": "int",
+        "scale": "float",
+        "loud": "bool",
+        "mode": "choice",
+        "color": "choice",
+        "tags": "list",
+        "note": "str",
+        "untyped": "int",
+    }
+    assert params["image"].required and not params["width"].required
+    assert params["width"].help == "Width in pixels."
+    assert params["tags"].optional and params["tags"].item_kind == "str"
+    assert params["color"].choice_labels == ["red", "blue"]
+
+
+def test_conversion_from_text_and_json_values():
+    params = {param.name: param for param in build_spec(example).params}
+
+    assert params["image"].convert("a/b.png") == Path("a/b.png")
+    assert params["width"].convert("42") == 42
+    assert params["loud"].convert("yes") is True
+    assert params["mode"].convert("best") == "best"
+    assert params["color"].convert("blue") is Color.blue
+    assert params["tags"].convert(["a", "b"]) == ["a", "b"]
+
+    with pytest.raises(ConversionError, match="width"):
+        params["width"].convert("wide")
+    with pytest.raises(ConversionError, match="not one of: fast, best"):
+        params["mode"].convert("slow")
+
+
+def test_help_text_comes_from_google_and_numpy_docstrings():
+    def google(width, height):
+        pass
+
+    google.__doc__ = (
+        "Resize an image.\n\n"
+        "Keeps the aspect ratio.\n\n"
+        "Args:\n"
+        "    width (int): Target width\n"
+        "        in pixels.\n"
+        "    height: Target height.\n\n"
+        "Returns:\n"
+        "    The new image path.\n"
+    )
+
+    def numpy(width):
+        pass
+
+    numpy.__doc__ = "Resize.\n\nParameters\n----------\nwidth : int\n    Target width.\n"
+
+    spec = build_spec(google)
+    assert spec.summary == "Resize an image."
+    assert spec.description == "Resize an image.\n\nKeeps the aspect ratio."
+    assert [param.help for param in spec.params] == ["Target width in pixels.", "Target height."]
+    assert build_spec(numpy).params[0].help == "Target width."
+
+
+def test_unsupported_signatures_fail_early_with_a_clear_message():
+    def star_args(*values: int):
+        pass
+
+    def unknown_type(value: dict):
+        pass
+
+    with pytest.raises(UnsupportedTypeError, match="named parameters"):
+        build_spec(star_args)
+    with pytest.raises(UnsupportedTypeError, match="value"):
+        build_spec(unknown_type)
+
+
+def test_async_functions_are_awaited():
+    async def double(number: int) -> int:
+        return number * 2
+
+    assert build_spec(double).call({"number": 21}) == 42
