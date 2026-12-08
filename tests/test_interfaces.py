@@ -78,6 +78,20 @@ def test_web_form_runs_function_and_shows_errors():
     missing = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=&times=2")
     assert "This field is required." in missing.body.decode()
 
+    spaced = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=+a++b+&case=lower")
+    assert "<pre> a  b </pre>" in spaced.body.decode()
+
+
+def test_web_form_remembers_an_unchecked_box():
+    app = App()
+
+    @app
+    def greet(loud: bool = True) -> str:
+        return f"loud={loud}"
+
+    page = WebApp(list(app.specs.values()), "Greet").handle_post("/run/greet", "application/x-www-form-urlencoded", b"")
+    assert "loud=False" in page.body.decode() and " checked" not in page.body.decode()
+
 
 def test_web_form_accepts_file_uploads():
     web = WebApp(list(make_app().specs.values()), "Tools")
