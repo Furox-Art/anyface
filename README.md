@@ -2,41 +2,44 @@
 
 # anyface
 
-### Write a Python function once. Get a CLI, a web form, a REST API and an MCP tool.
+**Write a Python function once. Get a CLI, a web form, a REST API and an MCP tool.**
 
-[![CI](https://github.com/Tejo0507/anyface/actions/workflows/ci.yml/badge.svg)](https://github.com/Tejo0507/anyface/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.14-3776AB?logo=python&logoColor=white)
-![Core dependencies](https://img.shields.io/badge/core%20dependencies-0-brightgreen)
-![MCP](https://img.shields.io/badge/MCP-ready-7B93FF)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-
-[Quick start](#-quick-start) ·
-[No-code mode](#-no-code-mode) ·
-[Interfaces](#-four-interfaces-one-source-of-truth) ·
-[Types](#-supported-types) ·
-[Security](#-secure-by-default) ·
-[FAQ](#-faq)
-
-<br>
-
-![anyface demo: one function becomes a CLI, a web form, a REST API and an MCP tool](docs/demo.gif)
+[Quick Start](#2-quick-start) · [Usage](#4-usage) · [Security](#6-security) · [Contributing](CONTRIBUTING.md) · [Issues][issues-link]
 
 </div>
 
----
+<div align="center">
 
-anyface reads your function's **type hints, defaults and help text**, and builds every interface from them. You don't write UI code, routes, argument parsers or tool schemas, and the four interfaces can never drift apart, because they all come from one source of truth: your function.
+[![][ci-shield]][ci-link]
+[![][python-shield]][python-link]
+[![][deps-shield]][deps-link]
+[![][mcp-shield]][mcp-link]
+[![][license-shield]][license-link]
+[![][status-shield]]()
 
-## ✨ Why anyface
+</div>
 
-- **🪄 One decorator, four interfaces.** A command line, a browser form, a REST API with OpenAPI docs, and an MCP tool for AI assistants.
-- **🧑‍🤝‍🧑 Share with people who don't code.** `--web` gives a colleague a clean form with file uploads, image previews and downloads.
-- **🤖 Ready for AI tools.** `--mcp` lets Claude, Cursor and any other MCP client call your function, with a proper schema.
-- **🪶 Zero dependencies at its core.** The CLI and the web form use only the standard library. FastAPI and the MCP SDK are optional extras.
-- **🔒 Secure by default.** Localhost only, with DNS-rebinding and cross-site protection built in. [More below](#-secure-by-default).
-- **🧩 No lock-in.** The decorator returns your function unchanged, so it stays a normal Python function you can import, test and call.
+<div align="center">
 
-## 🚀 Quick start
+![anyface turning one function into a CLI, a web form, a REST API and an MCP tool](docs/demo.gif)
+
+</div>
+
+## `1` [What is anyface?](#1-what-is-anyface)
+
+anyface is a **small Python framework that turns a plain, type-hinted function into four interfaces at once**: a command-line tool, a web form for people, a REST API with OpenAPI docs, and an MCP server that AI assistants can call. It reads the function's type hints, defaults and help text, and builds every interface from them. There is no UI code, routing or schema to write, and the interfaces cannot drift apart, because they all come from the same function.
+
+### Key Highlights
+
+- **One decorator, four interfaces.** `@anyface` plus `anyface.run()` gives a CLI, `--web`, `--api` and `--mcp`.
+- **No-code mode.** `anyface tools.py --web` serves functions from an existing script without editing it.
+- **Built for people who don't code.** The web form has file uploads, dropdowns, inline image previews and downloads, in light and dark themes.
+- **Ready for AI assistants.** The MCP server publishes a proper JSON schema built from your type hints and help text. It works with MCP SDK 1.x and 2.x.
+- **Zero dependencies at the core.** The CLI and the web form use only the standard library. FastAPI and the MCP SDK are optional extras.
+- **Secure by default.** Servers listen on localhost only and are protected against DNS rebinding and cross-site requests.
+- **No lock-in.** The decorator returns your function unchanged, so it stays an ordinary function you can import, test and call.
+
+## `2` [Quick Start](#2-quick-start)
 
 ```bash
 pip install "anyface[all]"
@@ -64,57 +67,89 @@ if __name__ == "__main__":
 ```
 
 ```bash
-python app.py photo.jpg --width 400 --grayscale   # 💻 command line
-python app.py --web                               # 🌐 web form in the browser
-python app.py --api                               # 🔌 REST API with docs at /docs
-python app.py --mcp                               # 🤖 MCP server for AI assistants
+python app.py photo.jpg --width 400 --grayscale   # command line
+python app.py --web                               # web form in the browser
+python app.py --api                               # REST API, docs at /docs
+python app.py --mcp                               # MCP server for AI assistants
 ```
 
-That's all. There's nothing else to configure.
+## `3` [Installation](#3-installation)
 
-## 🪄 No-code mode
+anyface needs Python 3.10 or newer.
 
-Already have a script? You don't need to change it. Point the `anyface` command at the file:
+### Using pip
+
+```bash
+pip install anyface             # CLI and web form, no dependencies
+pip install "anyface[api]"      # adds the REST API (FastAPI and Uvicorn)
+pip install "anyface[mcp]"      # adds the MCP server
+pip install "anyface[all]"      # everything
+```
+
+### Development installation
+
+```bash
+git clone https://github.com/Tejo0507/anyface.git
+cd anyface
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"     # Windows: .venv\Scripts\pip install -e ".[dev]"
+
+pytest -q
+ruff check .
+```
+
+### Repository layout
+
+| Path | What |
+| --- | --- |
+| `src/anyface/spec.py` | Reads a function's signature, type hints and help text into a `FunctionSpec`, which every interface uses. |
+| `src/anyface/cli.py` | The command line, built on `argparse`. |
+| `src/anyface/web.py` | The web form, using only the standard library. The page template lives in `templates/`. |
+| `src/anyface/rest.py` | The REST API, built on FastAPI. |
+| `src/anyface/mcp_server.py` | The MCP server. |
+| `src/anyface/security.py` | Host and origin checks, and the warning for public addresses. |
+| `src/anyface/launcher.py` | The `anyface` command for serving existing scripts. |
+| `examples/` | Runnable demos: image resizing, CSV summaries and text tools. |
+| `tests/` | The test suite. |
+
+## `4` [Usage](#4-usage)
+
+### Interfaces
+
+| Run with | Result |
+| --- | --- |
+| *(no flag)* | A command line. Required parameters are positional and the rest are `--options`. Booleans become `--flag` / `--no-flag`. Several functions become subcommands. |
+| `--web` | A web form. `Path` becomes a file upload and choices become dropdowns. Returned images show inline, and returned files can be downloaded. |
+| `--api` | A REST API. Each function becomes `POST /<function>` with a JSON body, and interactive docs are at `/docs`. |
+| `--mcp` | An MCP server over stdio, for Claude, Cursor and other MCP clients. |
+
+`--web` and `--api` also accept `--host` and `--port`. The default is `127.0.0.1:8000`.
+
+### No-code mode
+
+Use the `anyface` command to serve functions from a file or module you don't want to edit:
 
 ```bash
 anyface tools.py --web                     # every public function in tools.py
-anyface tools.py:resize photo.jpg          # just one function, on the command line
-anyface tools.py:resize,crop --api         # a few functions
+anyface tools.py:resize photo.jpg          # one function, on the command line
+anyface tools.py:resize,crop --api         # several functions
 anyface mypackage.images:resize --mcp      # a function from an installed module
 ```
 
-Functions anyface can't serve yet, like ones taking a `dict`, are skipped with a short note.
+Functions with parameter types anyface doesn't support yet, such as `dict`, are skipped with a short note.
 
-## 🧭 Four interfaces, one source of truth
+### Calling the REST API
 
-| Run with | You get |
-|---|---|
-| 💻 *(nothing)* | A **command line**. Required parameters are positional and the rest are `--options`. Booleans become `--flag` / `--no-flag`. Several functions become subcommands. |
-| 🌐 `--web` | A **web form** for people. `Path` becomes a file upload, choices become dropdowns, returned images show inline, and returned files can be downloaded. It has light and dark themes. |
-| 🔌 `--api` | A **REST API**: `POST /<function>` with a JSON body, validation errors returned as `422`, and interactive docs at `/docs`. |
-| 🤖 `--mcp` | An **MCP server** over stdio, with a JSON schema built from your type hints and help text. It works with MCP SDK 1.x and 2.x. |
-
-`--web` and `--api` also take `--host` and `--port`. The default is `127.0.0.1:8000`.
-
-<details>
-<summary><b>🤖 Connect it to Claude Desktop</b></summary>
-
-<br>
-
-Add this to `claude_desktop_config.json`, using absolute paths:
-
-```json
-{
-  "mcpServers": {
-    "image-tools": {
-      "command": "python",
-      "args": ["/path/to/app.py", "--mcp"]
-    }
-  }
-}
+```bash
+curl -X POST http://127.0.0.1:8000/resize \
+     -H "Content-Type: application/json" \
+     -d '{"image": "photo.jpg", "width": 400}'
+# {"result": "photo-400px.jpg"}
 ```
 
-Or skip editing the script and use the no-code command:
+### Connecting an MCP client
+
+For Claude Desktop, add the server to `claude_desktop_config.json`, using absolute paths:
 
 ```json
 {
@@ -127,60 +162,15 @@ Or skip editing the script and use the no-code command:
 }
 ```
 
-</details>
-
-<details>
-<summary><b>🔌 Call the REST API</b></summary>
-
-<br>
-
-```bash
-curl -X POST http://127.0.0.1:8000/resize \
-     -H "Content-Type: application/json" \
-     -d '{"image": "photo.jpg", "width": 400}'
-# {"result": "photo-400px.jpg"}
-```
-
-</details>
-
-## 🧱 Supported types
-
-| Type hint | 💻 CLI | 🌐 Web form | 🔌 API / 🤖 MCP |
-|---|---|---|---|
-| `str`, `int`, `float` | value | text or number box | string / integer / number |
-| `bool` | `--flag` / `--no-flag` | checkbox | boolean |
-| `Path` | file path | file upload | string path |
-| `Literal["a", "b"]` or an `Enum` | one of the choices | dropdown | enum |
-| `list[str \| int \| float]` | several values | one item per line | array |
-| `list[Path]` | several paths | multi-file upload | array of paths |
-| `X \| None` / `Optional[X]` | optional | optional | nullable |
-| `async def` | ✅ | ✅ | ✅ |
-
-Parameters without a type hint are treated as `str`, or take the type of their default value.
-
-## 📝 Help text
-
-Write help text with `Annotated`:
-
-```python
-def resize(width: Annotated[int, "New width in pixels."] = 800): ...
-```
-
-Or keep using the docstrings you already have. Google and NumPy styles both work. The first paragraph becomes the function's description, and the `Args:` or `Parameters` section gives each parameter its help text.
-
-## 🧰 Several functions
-
-Decorate as many functions as you like:
+### Several functions in one file
 
 ```bash
 python text_tools.py word-count "the quick brown fox"
 python text_tools.py slugify "Hello World" --separator _
-python text_tools.py --web     # a start page that links to each function
+python text_tools.py --web     # a start page links to each function
 ```
 
-The [`examples/`](examples) folder has runnable demos: image resizing, CSV summaries and text tools.
-
-## 🧑‍💻 Use it from code
+### Using it from code
 
 `anyface` is a ready-made `App`. Create your own when you want a separate set of functions or a custom title:
 
@@ -195,81 +185,106 @@ def resize(...): ...
 app.run(["--web", "--port", "9000"])
 ```
 
-## 🔒 Secure by default
+## `5` [Supported Types](#5-supported-types)
 
-anyface is built for running **your own functions on your own machine**, and the defaults reflect that:
+| Type hint | CLI | Web form | REST API and MCP |
+| --- | --- | --- | --- |
+| `str`, `int`, `float` | value | text or number box | string, integer, number |
+| `bool` | `--flag` / `--no-flag` | checkbox | boolean |
+| `Path` | file path | file upload | string path |
+| `Literal["a", "b"]` or an `Enum` | one of the choices | dropdown | enum |
+| `list[str]`, `list[int]`, `list[float]` | several values | one item per line | array |
+| `list[Path]` | several paths | multi-file upload | array of paths |
+| `X \| None` or `Optional[X]` | optional | optional | nullable |
 
-| Protection | What it stops |
-|---|---|
-| Listens on `127.0.0.1` only | Other machines on your network reaching your functions |
-| Rejects foreign `Host` headers | **DNS rebinding**, where a malicious site points its domain at your localhost |
-| Same-origin check on form posts | **Cross-site request forgery** from other websites |
-| JSON-only REST API | HTML forms on other sites calling your API |
-| Private, cleaned-up upload folder | Uploads escaping their folder, or leftover files after the server stops |
-| 200 MB request limit | One request filling your memory |
-| Attachment-only downloads, strict CSP, `nosniff`, `DENY` framing | Returned HTML or SVG files running scripts, and clickjacking |
-| Escaped output, unguessable download tokens | Script injection, and guessing other people's files |
+`async def` functions work in every interface. Parameters without a type hint are treated as `str`, or take the type of their default value.
 
-**There's no login.** If you choose `--host 0.0.0.0`, anyone who can reach your machine can run your functions, and anyface prints a warning when you do. The full details and how to report a vulnerability are in [SECURITY.md](SECURITY.md).
+### Help text
 
-## ⚖️ How it compares
+Write help text with `Annotated`:
 
-| | 💻 CLI | 🌐 Web form | 🔌 REST | 🤖 MCP | From plain type hints | Core dependencies |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| **anyface** | ✅ | ✅ | ✅ | ✅ | ✅ | **none** |
-| Typer | ✅ | — | — | — | ✅ | a few |
-| FastAPI | — | — | ✅ | — | ✅ | several |
-| FastMCP / MCP SDK | — | — | — | ✅ | ✅ | several |
-| Gradio | — | ✅ | ✅ | ✅ | you declare components | many |
+```python
+def resize(width: Annotated[int, "New width in pixels."] = 800): ...
+```
 
-Use **Gradio** or **Streamlit** when you need a custom-designed app. Use **anyface** when you want your function available everywhere, with no UI code at all.
+Or keep the docstrings you already have. Google and NumPy styles both work. The first paragraph becomes the function's description, and the `Args:` or `Parameters` section gives each parameter its help text.
 
-## ❓ FAQ
+## `6` [Security](#6-security)
 
-<details>
-<summary><b>Does my function change?</b></summary>
-<br>
-No. <code>@anyface</code> registers the function and returns it unchanged. You can still import it and call it directly.
-</details>
+anyface is built for running your own functions on your own machine, and the defaults reflect that.
 
-<details>
-<summary><b>Can I run the web form and the API at the same time?</b></summary>
-<br>
-Yes. Start two processes on different ports, for example <code>--web --port 8000</code> and <code>--api --port 8001</code>.
-</details>
+| Protection | What it prevents |
+| --- | --- |
+| Listens on `127.0.0.1` only | Other machines on the network reaching your functions |
+| Rejects requests not addressed to localhost | DNS rebinding, where a malicious site points its domain at your machine |
+| Same-origin check on form submissions | Cross-site request forgery from other websites |
+| JSON-only REST API | HTML forms on other sites calling the API |
+| Private upload folder, deleted on shutdown | Uploads escaping their folder, and leftover files |
+| 200 MB request limit | A single request exhausting memory |
+| Download-only files, strict CSP, `nosniff`, no framing | Returned HTML or SVG files running scripts, and clickjacking |
 
-<details>
-<summary><b>Port 8000 doesn't work on my Windows machine.</b></summary>
-<br>
-Windows sometimes reserves that port range. anyface tells you when this happens. Pick another port with <code>--port 8080</code>.
-</details>
+> [!WARNING]
+> anyface has **no authentication**. If you start a server with `--host 0.0.0.0`, anyone who can reach your machine can run your functions, and anyface prints a warning when you do. `Path` parameters are real file paths, so through the REST API and MCP, the caller chooses which file your function reads.
 
-<details>
-<summary><b>What happens with a parameter type anyface doesn't support?</b></summary>
-<br>
-You get a clear error when the function is registered, naming the parameter and its type. The no-code command skips that function with a note instead.
-</details>
+The full policy, and how to report a vulnerability privately, are in [SECURITY.md](SECURITY.md).
 
-<details>
-<summary><b>Can I deploy this publicly?</b></summary>
-<br>
-anyface has no authentication, so put it behind a proxy that handles login, such as an authenticating reverse proxy or a VPN. See <a href="SECURITY.md">SECURITY.md</a>.
-</details>
+## `7` [Comparison](#7-comparison)
 
-## 🗺️ Roadmap
+| | CLI | Web form | REST API | MCP | Works from plain type hints | Core dependencies |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| **anyface** | Yes | Yes | Yes | Yes | Yes | None |
+| Typer | Yes | — | — | — | Yes | A few |
+| FastAPI | — | — | Yes | — | Yes | Several |
+| MCP SDK / FastMCP | — | — | — | Yes | Yes | Several |
+| Gradio | — | Yes | Yes | Yes | No, you declare components | Many |
+
+Gradio and Streamlit are the better choice for a custom-designed app. anyface is for making a function available everywhere with no interface code at all.
+
+## `8` [FAQ](#8-faq)
+
+**Does my function change?**
+No. `@anyface` registers the function and returns it unchanged.
+
+**Can the web form and the API run at the same time?**
+Yes. Start two processes on different ports, for example `--web --port 8000` and `--api --port 8001`.
+
+**Port 8000 fails on Windows.**
+Windows sometimes reserves that port range. anyface reports this clearly. Choose another port with `--port 8080`.
+
+**What happens with an unsupported parameter type?**
+You get a clear error when the function is registered, naming the parameter and its type. The `anyface` command skips that function with a note instead.
+
+**Can I deploy it publicly?**
+Only behind something that handles login, such as an authenticating reverse proxy or a VPN. See [Security](#6-security).
+
+## `9` [Roadmap](#9-roadmap)
 
 - [ ] Pydantic models and dataclasses as parameters
-- [ ] Progress bars and long-running jobs in the web form
-- [ ] Serving `--web` and `--api` from one server
-- [ ] A `share` command for a temporary public link
-- [ ] Optional authentication for public binds
+- [ ] Progress reporting for long-running functions in the web form
+- [ ] Serving `--web` and `--api` from one process
+- [ ] Optional authentication for servers on public addresses
 
-Ideas and votes are welcome in [issues](https://github.com/Tejo0507/anyface/issues).
+Suggestions are welcome in [Issues][issues-link].
 
-## 🤝 Contributing
+## `10` [Contributing](#10-contributing)
 
-Pull requests are welcome! [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, code style and how the code is organized. Please report security problems privately, as [SECURITY.md](SECURITY.md) describes.
+Contributions of all kinds are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, code style and the branch workflow. Please report security problems privately, as [SECURITY.md](SECURITY.md) describes.
 
-## 📄 License
+## License
 
-[MIT](LICENSE) © Tejo Sridhar M V S
+anyface is [MIT](LICENSE) licensed. Copyright © 2026 Tejo Sridhar M V S.
+
+<!-- LINK GROUP -->
+
+[ci-shield]: https://img.shields.io/github/actions/workflow/status/Tejo0507/anyface/ci.yml?branch=main&label=CI&style=flat-square
+[ci-link]: https://github.com/Tejo0507/anyface/actions/workflows/ci.yml
+[python-shield]: https://img.shields.io/badge/python-3.10%20to%203.14-3776AB?style=flat-square&logo=python&logoColor=white
+[python-link]: https://www.python.org/downloads/
+[deps-shield]: https://img.shields.io/badge/core%20dependencies-none-2ea44f?style=flat-square
+[deps-link]: pyproject.toml
+[mcp-shield]: https://img.shields.io/badge/MCP-supported-5865F2?style=flat-square
+[mcp-link]: https://modelcontextprotocol.io/
+[license-shield]: https://img.shields.io/badge/license-MIT-blue?style=flat-square
+[license-link]: LICENSE
+[status-shield]: https://img.shields.io/badge/status-alpha-orange?style=flat-square
+[issues-link]: https://github.com/Tejo0507/anyface/issues

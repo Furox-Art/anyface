@@ -11,6 +11,19 @@ python -m venv .venv
 .venv/bin/pip install -e ".[dev]"        # Windows: .venv\Scripts\pip install -e ".[dev]"
 ```
 
+## Branches and commits
+
+Never commit straight to `main`. Make one branch per change, named after what it does:
+
+| Prefix | Use for | Example |
+|---|---|---|
+| `feat/` | New behavior | `feat/pydantic-parameters` |
+| `fix/` | Bug fixes | `fix/web-form-origin-check` |
+| `docs/` | Documentation only | `docs/readme-plain-style` |
+| `chore/` | Tooling, CI, dependencies | `chore/ci-python-3.14` |
+
+Split the work into small commits that each make sense on their own, and write subjects in the imperative mood, such as "Add multi-file uploads to the web form". Push the branch and open a pull request. It is merged into `main` once CI passes.
+
 ## Before you open a pull request
 
 ```text
