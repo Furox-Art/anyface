@@ -275,7 +275,10 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
 
 
 def serve_web(specs: list[FunctionSpec], title: str, host: str, port: int) -> None:
-    server = ThreadingHTTPServer((host, port), make_handler(WebApp(specs, title)))
+    try:
+        server = ThreadingHTTPServer((host, port), make_handler(WebApp(specs, title)))
+    except OSError as error:
+        raise SystemExit(f"anyface: can't use port {port} ({error.strerror}). Pick another one with --port.") from None
     print(f"anyface: web form running at http://{host}:{port}  (Ctrl+C to stop)")
     try:
         server.serve_forever()
