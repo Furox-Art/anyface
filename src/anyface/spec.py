@@ -6,9 +6,10 @@ import inspect
 import re
 import types
 import typing
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 EMPTY = inspect.Parameter.empty
 
@@ -74,7 +75,10 @@ class FunctionSpec:
 
 def build_spec(func: Callable[..., Any]) -> FunctionSpec:
     intro, docstring_help = parse_docstring(func.__doc__)
-    hints = typing.get_type_hints(func, include_extras=True)
+    try:
+        hints = typing.get_type_hints(func, include_extras=True)
+    except NameError as error:
+        raise UnsupportedTypeError(f"{func.__name__}(): a type hint could not be resolved ({error}).") from None
     params = []
 
     for parameter in inspect.signature(func).parameters.values():

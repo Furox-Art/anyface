@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import argparse
-from typing import Any, Callable, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 from anyface.output import to_text
 from anyface.spec import ConversionError, FunctionSpec, Param, choice_label

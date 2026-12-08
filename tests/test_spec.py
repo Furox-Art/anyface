@@ -20,7 +20,7 @@ def example(
     mode: Literal["fast", "best"] = "fast",
     color: Color = Color.red,
     tags: list[str] | None = None,
-    note: Optional[str] = None,
+    note: Optional[str] = None,  # noqa: UP045 - the old spelling must keep working
     untyped=3,
 ):
     return locals()

@@ -5,6 +5,7 @@ import mimetypes
 import secrets
 import tempfile
 import traceback
+from collections.abc import Mapping
 from dataclasses import dataclass
 from email.parser import BytesParser
 from html import escape
@@ -16,13 +17,26 @@ from typing import Any
 from urllib.parse import parse_qs, quote, unquote
 
 from anyface.output import to_text
+from anyface.security import is_same_origin, is_trusted_host, trusted_hosts, warn_if_public
 from anyface.spec import ConversionError, FunctionSpec, Param, choice_label
 
 PAGE = Template(resources.files("anyface").joinpath("templates/page.html").read_text(encoding="utf-8"))
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"}
+MAX_BODY_BYTES = 200 * 1024 * 1024
+
+SECURITY_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    # same-origin, not no-referrer: with no-referrer, browsers send "Origin: null" on the form's own posts.
+    ("Referrer-Policy", "same-origin"),
+    (
+        "Content-Security-Policy",
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'",
+    ),
+)
 
 Fields = dict[str, list[str]]
-Files = dict[str, tuple[str, bytes]]
+Files = dict[str, list[tuple[str, bytes]]]
 
 
 @dataclass
@@ -34,11 +48,24 @@ class Response:
 
 
 class WebApp:
-    def __init__(self, specs: list[FunctionSpec], title: str) -> None:
+    def __init__(self, specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.1") -> None:
         self.specs = {spec.name: spec for spec in specs}
         self.title = title
+        self.allowed_hosts = trusted_hosts(bind_host)
         self.downloads: dict[str, Path] = {}
-        self.upload_dir = Path(tempfile.mkdtemp(prefix="anyface-"))
+        self._upload_dir = tempfile.TemporaryDirectory(prefix="anyface-")
+        self.upload_dir = Path(self._upload_dir.name)
+
+    def close(self) -> None:
+        self._upload_dir.cleanup()
+
+    def check_request(self, method: str, headers: Mapping[str, str]) -> Response | None:
+        if not is_trusted_host(headers.get("Host"), self.allowed_hosts):
+            return message_page(400, "Bad request", "This server only answers requests addressed to localhost.")
+        same_origin = is_same_origin(headers.get("Origin"), headers.get("Host"), headers.get("Sec-Fetch-Site"))
+        if method == "POST" and not same_origin:
+            return message_page(403, "Blocked", "This form can only be submitted from its own page.")
+        return None
 
     def handle_get(self, path: str) -> Response:
         path = unquote(path.split("?")[0])
@@ -50,13 +77,15 @@ class WebApp:
             return self.form_page(self.specs[path[5:]])
         if path.startswith("/download/"):
             return self.download(path[10:])
-        return self.not_found()
+        if path == "/favicon.ico":
+            return Response(204, b"")
+        return not_found()
 
     def handle_post(self, path: str, content_type: str, body: bytes) -> Response:
         path = unquote(path.split("?")[0])
         spec = self.specs.get(path.removeprefix("/run/")) if path.startswith("/run/") else None
         if spec is None:
-            return self.not_found()
+            return not_found()
 
         fields, files = parse_form(content_type, body)
         values, errors = self.collect_values(spec, fields, files)
@@ -94,9 +123,11 @@ class WebApp:
         return values, errors
 
     def raw_value(self, param: Param, fields: Fields, files: Files) -> Any:
-        if param.kind == "path":
-            upload = files.get(param.name)
-            return self.save_upload(*upload) if upload else None
+        if is_file_input(param):
+            saved = [self.save_upload(name, content) for name, content in files.get(param.name, [])]
+            if not saved:
+                return None
+            return saved if param.kind == "list" else saved[0]
 
         text = first(fields, param.name)
         if param.kind == "list":
@@ -107,14 +138,15 @@ class WebApp:
     def save_upload(self, filename: str, content: bytes) -> Path:
         folder = self.upload_dir / secrets.token_hex(4)
         folder.mkdir()
-        target = folder / (Path(filename).name or "upload")
+        # Only the last part of the name is kept, so an upload can never escape its folder.
+        target = folder / (Path(filename.replace("\\", "/")).name or "upload")
         target.write_bytes(content)
         return target
 
     def result_box(self, result: Any) -> str:
         parts = []
         if isinstance(result, Path) and result.is_file():
-            token = secrets.token_urlsafe(8)
+            token = secrets.token_urlsafe(16)
             self.downloads[token] = result
             link = f"/download/{token}"
             if result.suffix.lower() in IMAGE_SUFFIXES:
@@ -155,14 +187,15 @@ class WebApp:
     def download(self, token: str) -> Response:
         file = self.downloads.get(token)
         if file is None or not file.is_file():
-            return self.not_found()
+            return not_found()
         content_type = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-        disposition = f"inline; filename*=UTF-8''{quote(file.name)}"
+        # Always a download, never rendered as a page, so a returned HTML or SVG file can't run scripts here.
+        disposition = f"attachment; filename*=UTF-8''{quote(file.name)}"
         return Response(200, file.read_bytes(), content_type, (("Content-Disposition", disposition),))
 
-    def not_found(self) -> Response:
-        body = '<h1>Not found</h1><p><a href="/">Back to the start</a></p>'
-        return page("Not found", body, status=404)
+
+def is_file_input(param: Param) -> bool:
+    return param.kind == "path" or (param.kind == "list" and param.item_kind == "path")
 
 
 def render_field(param: Param, fields: Fields, error: str | None) -> str:
@@ -185,15 +218,19 @@ def render_control(param: Param, text: str) -> str:
     name = escape(param.name)
     required = " required" if param.required else ""
 
-    if param.kind == "path":
-        return f'<input type="file" id="{name}" name="{name}"{required}>'
+    if is_file_input(param):
+        multiple = " multiple" if param.kind == "list" else ""
+        return f'<input type="file" id="{name}" name="{name}"{multiple}{required}>'
     if param.kind == "choice":
+        blank = "" if param.required or param.default is not None else '<option value="">(none)</option>'
         options = "".join(
-            f'<option{" selected" if label == text else ""}>{escape(label)}</option>' for label in param.choice_labels
+            f"<option{' selected' if label == text else ''}>{escape(label)}</option>" for label in param.choice_labels
         )
-        return f'<select id="{name}" name="{name}">{options}</select>'
+        return f'<select id="{name}" name="{name}">{blank}{options}</select>'
     if param.kind == "list":
-        return f'<textarea id="{name}" name="{name}" placeholder="One item per line"{required}>{escape(text)}</textarea>'
+        return (
+            f'<textarea id="{name}" name="{name}" placeholder="One item per line"{required}>{escape(text)}</textarea>'
+        )
     if param.kind in ("int", "float"):
         step = "1" if param.kind == "int" else "any"
         return f'<input type="number" step="{step}" id="{name}" name="{name}" value="{escape(text)}"{required}>'
@@ -219,6 +256,14 @@ def page(title: str, body: str, status: int = 200) -> Response:
     return Response(status, html.encode("utf-8"))
 
 
+def message_page(status: int, title: str, message: str) -> Response:
+    return page(title, f"<h1>{escape(title)}</h1><p>{escape(message)}</p>", status=status)
+
+
+def not_found() -> Response:
+    return page("Not found", '<h1>Not found</h1><p><a href="/">Back to the start</a></p>', status=404)
+
+
 def title_case(name: str) -> str:
     return name.replace("_", " ").strip().capitalize()
 
@@ -230,14 +275,16 @@ def first(fields: Fields, name: str) -> str:
 
 def parse_form(content_type: str, body: bytes) -> tuple[Fields, Files]:
     if content_type.startswith("application/x-www-form-urlencoded"):
-        return parse_qs(body.decode("utf-8"), keep_blank_values=True), {}
+        return parse_qs(body.decode("utf-8", errors="replace"), keep_blank_values=True), {}
     if not content_type.startswith("multipart/form-data"):
         return {}, {}
 
-    header = f"Content-Type: {content_type}\r\n\r\n".encode("utf-8")
+    header = f"Content-Type: {content_type}\r\n\r\n".encode()
     message = BytesParser(policy=email.policy.HTTP).parsebytes(header + body)
     fields: Fields = {}
     files: Files = {}
+    if not message.is_multipart():
+        return fields, files
 
     for part in message.iter_parts():
         name = part.get_param("name", header="content-disposition")
@@ -246,19 +293,34 @@ def parse_form(content_type: str, body: bytes) -> tuple[Fields, Files]:
         filename = part.get_filename()
         content = part.get_payload(decode=True) or b""
         if filename is None:
-            fields.setdefault(name, []).append(content.decode("utf-8"))
+            fields.setdefault(name, []).append(content.decode("utf-8", errors="replace"))
         elif filename:
-            files[name] = (filename, content)
+            files.setdefault(name, []).append((filename, content))
     return fields, files
 
 
 def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            self.send(app.handle_get(self.path))
+            self.send(app.check_request("GET", self.headers) or app.handle_get(self.path))
 
         def do_POST(self) -> None:
-            length = int(self.headers.get("Content-Length") or 0)
+            rejected = app.check_request("POST", self.headers)
+            if rejected:
+                self.send(rejected)
+                return
+
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self.send(message_page(400, "Bad request", "The request had an invalid Content-Length."))
+                return
+            if length > MAX_BODY_BYTES:
+                limit = MAX_BODY_BYTES // (1024 * 1024)
+                self.send(message_page(413, "Too large", f"Uploads are limited to {limit} MB per request."))
+                self.close_connection = True
+                return
+
             body = self.rfile.read(length)
             self.send(app.handle_post(self.path, self.headers.get("Content-Type", ""), body))
 
@@ -266,7 +328,7 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
             self.send_response(response.status)
             self.send_header("Content-Type", response.content_type)
             self.send_header("Content-Length", str(len(response.body)))
-            for key, value in response.headers:
+            for key, value in SECURITY_HEADERS + response.headers:
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.write(response.body)
@@ -275,14 +337,23 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
 
 
 def serve_web(specs: list[FunctionSpec], title: str, host: str, port: int) -> None:
+    app = WebApp(specs, title, bind_host=host)
     try:
-        server = ThreadingHTTPServer((host, port), make_handler(WebApp(specs, title)))
+        server = ThreadingHTTPServer((host, port), make_handler(app))
     except OSError as error:
+        app.close()
         raise SystemExit(f"anyface: can't use port {port} ({error.strerror}). Pick another one with --port.") from None
-    print(f"anyface: web form running at http://{host}:{port}  (Ctrl+C to stop)")
+
+    warn_if_public(host, "web form")
+    print(f"anyface: web form running at http://{display_host(host)}:{port}  (Ctrl+C to stop)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
+        app.close()
+
+
+def display_host(host: str) -> str:
+    return f"[{host}]" if ":" in host else host

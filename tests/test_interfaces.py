@@ -73,7 +73,7 @@ def test_web_form_accepts_file_uploads():
     boundary = "XyZ"
     body = (
         f"--{boundary}\r\n"
-        'Content-Disposition: form-data; name="file"; filename="notes.txt"\r\n'
+        'Content-Disposition: form-data; name="file"; filename="../../notes.txt"\r\n'
         "Content-Type: text/plain\r\n\r\n"
         "one\ntwo\nthree\r\n"
         f"--{boundary}\r\n"
@@ -87,18 +87,39 @@ def test_web_form_accepts_file_uploads():
     assert "&quot;lines&quot;: 3" in page
     assert "alpha" in page and "beta" in page
 
+    saved = [path for path in web.upload_dir.rglob("*") if path.is_file()]
+    assert [path.name for path in saved] == ["notes.txt"]
+    web.close()
+    assert not web.upload_dir.exists()
+
+
+def test_web_form_blocks_other_sites_and_foreign_hosts():
+    web = WebApp(list(make_app().specs.values()), "Tools", bind_host="127.0.0.1")
+
+    assert web.check_request("POST", {"Host": "127.0.0.1:8080", "Origin": "http://127.0.0.1:8080"}) is None
+    assert web.check_request("POST", {"Host": "localhost:8080"}) is None
+    assert (
+        web.check_request("POST", {"Host": "127.0.0.1:8080", "Origin": "null", "Sec-Fetch-Site": "same-origin"}) is None
+    )
+    assert web.check_request("POST", {"Host": "127.0.0.1:8080", "Origin": "https://evil.example"}).status == 403
+    assert web.check_request("POST", {"Host": "127.0.0.1:8080", "Origin": "null"}).status == 403
+    assert web.check_request("POST", {"Host": "127.0.0.1:8080", "Sec-Fetch-Site": "cross-site"}).status == 403
+    assert web.check_request("GET", {"Host": "evil.example:8080"}).status == 400
+
 
 def test_rest_api_validates_and_runs():
     from fastapi.testclient import TestClient
 
     from anyface.rest import create_api
 
-    client = TestClient(create_api(list(make_app().specs.values()), "Tools"))
+    client = TestClient(create_api(list(make_app().specs.values()), "Tools"), base_url="http://localhost")
 
     response = client.post("/shout", json={"text": "hi", "times": 3, "case": "upper"})
     assert response.json() == {"result": "HI HI HI"}
     assert client.post("/shout", json={"times": 3}).status_code == 422
     assert client.post("/shout", json={"text": "hi", "case": "sideways"}).status_code == 422
+    assert client.post("/shout", json={"text": "hi"}, headers={"Host": "evil.example"}).status_code == 400
+    assert client.post("/shout", content='{"text": "hi"}', headers={"Content-Type": "text/plain"}).status_code == 422
 
 
 def test_mcp_server_lists_and_calls_tools():

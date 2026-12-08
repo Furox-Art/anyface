@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Callable, Sequence, TypeVar
+from typing import Any, TypeVar
 
 from anyface.spec import FunctionSpec, build_spec
 
 F = TypeVar("F", bound=Callable[..., Any])
 
 SERVER_FLAGS = ("--web", "--api", "--mcp")
-RESERVED_NAMES = {"web", "api", "mcp"}
+RESERVED_NAMES = {"web", "api", "mcp", "help"}
 
 
 class App:
@@ -28,20 +29,21 @@ class App:
         self.specs[spec.name] = spec
         return func
 
-    def run(self, argv: Sequence[str] | None = None) -> Any:
+    def run(self, argv: Sequence[str] | None = None, prog: str | None = None) -> Any:
         argv = list(sys.argv[1:] if argv is None else argv)
         specs = list(self.specs.values())
         if not specs:
             raise RuntimeError("No functions registered. Decorate at least one function with @anyface.")
 
+        prog = prog or Path(sys.argv[0]).name or "app"
         title = self.title or Path(sys.argv[0]).stem or "anyface"
 
         if not any(flag in argv for flag in SERVER_FLAGS):
             from anyface.cli import run_cli
 
-            return run_cli(specs, argv, prog=Path(sys.argv[0]).name or "app")
+            return run_cli(specs, argv, prog=prog)
 
-        options = parse_server_options(argv)
+        options = parse_server_options(argv, prog)
         if options.web:
             from anyface.web import serve_web
 
@@ -57,8 +59,8 @@ class App:
         return None
 
 
-def parse_server_options(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Serve the registered functions.")
+def parse_server_options(argv: list[str], prog: str) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog=prog, description="Serve the registered functions.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--web", action="store_true", help="open a web form in the browser")
     mode.add_argument("--api", action="store_true", help="serve a REST API with OpenAPI docs")
