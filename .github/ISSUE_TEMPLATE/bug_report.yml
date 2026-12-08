@@ -1,0 +1,29 @@
+name: Bug report
+description: Something doesn't work the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you run, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Smallest function that shows the problem
+      render: python
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Which interface?
+      multiple: true
+      options: [CLI, Web form, REST API, MCP, anyface launcher command]
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: anyface 0.1.0, Python 3.12, Windows 11
+    validations:
+      required: true

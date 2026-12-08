@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - Unreleased
+
+### Added
+- `@anyface` decorator and `anyface.run()`, which turn one function into a CLI, a web form (`--web`), a REST API (`--api`) and an MCP server (`--mcp`).
+- An `anyface script.py:func` command that serves functions from an existing file or module without changing its code.
+- Support for `str`, `int`, `float`, `bool`, `Path`, `Literal`, `Enum`, `list[...]` and `Optional` parameters.
+- Help text read from `Annotated[...]` or from Google- or NumPy-style docstrings.
+- Multiple-file uploads for `list[Path]` parameters in the web form.
+- MCP support for both MCP SDK 1.x (`FastMCP`) and 2.x (`MCPServer`).
+
+### Security
+- Servers listen on localhost by default and reject foreign `Host` headers, which blocks DNS rebinding.
+- The web form rejects cross-site submissions, limits upload size, and sends strict security headers.
+- A warning is printed when a server listens on a non-local address.
