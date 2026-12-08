@@ -4,7 +4,7 @@
 
 **Write a Python function once. Get a CLI, a web form, a REST API and an MCP tool.**
 
-[Quick Start](#2-quick-start) · [Usage](#4-usage) · [Security](#6-security) · [Contributing](CONTRIBUTING.md) · [Issues][issues-link]
+[Quick Start](#2-quick-start) · [Usage](#4-usage) · [Security](#6-security) · [Contributing][contributing-link] · [Issues][issues-link]
 
 </div>
 
@@ -21,7 +21,7 @@
 
 <div align="center">
 
-![anyface turning one function into a CLI, a web form, a REST API and an MCP tool](docs/demo.gif)
+![anyface turning one function into a CLI, a web form, a REST API and an MCP tool](https://raw.githubusercontent.com/Tejo0507/anyface/main/docs/demo.gif)
 
 </div>
 
@@ -226,7 +226,7 @@ anyface is built for running your own functions on your own machine, and the def
 > [!WARNING]
 > anyface has **no authentication**. If you start a server with `--host 0.0.0.0`, anyone who can reach your machine can run your functions, and anyface prints a warning when you do. `Path` parameters are real file paths, so through the REST API and MCP, the caller chooses which file your function reads.
 
-The full policy, and how to report a vulnerability privately, are in [SECURITY.md](SECURITY.md).
+The full policy, and how to report a vulnerability privately, are in [SECURITY.md][security-link].
 
 ## `7` [Comparison](#7-comparison)
 
@@ -268,11 +268,11 @@ Suggestions are welcome in [Issues][issues-link].
 
 ## `10` [Contributing](#10-contributing)
 
-Contributions of all kinds are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, code style and the branch workflow. Please report security problems privately, as [SECURITY.md](SECURITY.md) describes.
+Contributions of all kinds are welcome. [CONTRIBUTING.md][contributing-link] covers setup, code style and the branch workflow. Please report security problems privately, as [SECURITY.md][security-link] describes.
 
 ## License
 
-anyface is [MIT](LICENSE) licensed. Copyright © 2026 Tejo Sridhar M V S.
+anyface is [MIT][license-link] licensed. Copyright © 2026 Tejo Sridhar M V S.
 
 <!-- LINK GROUP -->
 
@@ -281,10 +281,12 @@ anyface is [MIT](LICENSE) licensed. Copyright © 2026 Tejo Sridhar M V S.
 [python-shield]: https://img.shields.io/badge/python-3.10%20to%203.14-3776AB?style=flat-square&logo=python&logoColor=white
 [python-link]: https://www.python.org/downloads/
 [deps-shield]: https://img.shields.io/badge/core%20dependencies-none-2ea44f?style=flat-square
-[deps-link]: pyproject.toml
+[deps-link]: https://github.com/Tejo0507/anyface/blob/main/pyproject.toml
 [mcp-shield]: https://img.shields.io/badge/MCP-supported-5865F2?style=flat-square
 [mcp-link]: https://modelcontextprotocol.io/
 [license-shield]: https://img.shields.io/badge/license-MIT-blue?style=flat-square
-[license-link]: LICENSE
+[license-link]: https://github.com/Tejo0507/anyface/blob/main/LICENSE
+[contributing-link]: https://github.com/Tejo0507/anyface/blob/main/CONTRIBUTING.md
+[security-link]: https://github.com/Tejo0507/anyface/blob/main/SECURITY.md
 [status-shield]: https://img.shields.io/badge/status-alpha-orange?style=flat-square
 [issues-link]: https://github.com/Tejo0507/anyface/issues
