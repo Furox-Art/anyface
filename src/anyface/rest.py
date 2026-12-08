@@ -4,15 +4,15 @@ import traceback
 from typing import Any
 
 from anyface.output import to_jsonable
-from anyface.security import is_local, is_trusted_host, trusted_hosts, warn_if_public
+from anyface.security import is_local, is_trusted_host, tokens_match, trusted_hosts, warn_if_public
 from anyface.spec import ConversionError, FunctionSpec
 
 INSTALL_HINT = 'The REST API needs extra packages. Install them with: pip install "anyface-py[api]"'
 
 
-def create_api(specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.1") -> Any:
+def create_api(specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.1", token: str | None = None) -> Any:
     try:
-        from fastapi import FastAPI, Request
+        from fastapi import Depends, FastAPI, Request
         from fastapi.responses import JSONResponse, RedirectResponse
     except ImportError as error:
         raise SystemExit(INSTALL_HINT) from error
@@ -30,12 +30,29 @@ def create_api(specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.
     def home() -> RedirectResponse:
         return RedirectResponse("/docs")
 
+    dependencies = [Depends(token_check(token))] if token else []
     for spec in specs:
-        add_route(api, spec, show_errors=is_local(bind_host))
+        add_route(api, spec, show_errors=is_local(bind_host), dependencies=dependencies)
     return api
 
 
-def add_route(api: Any, spec: FunctionSpec, show_errors: bool) -> None:
+def token_check(token: str) -> Any:
+    from fastapi import Depends, HTTPException
+    from fastapi.security import HTTPBearer
+
+    # auto_error=False lets us answer with our own message; the scheme still adds the lock in /docs.
+    bearer = HTTPBearer(auto_error=False, description="The token from the variable named by --token-env.")
+
+    def require_token(credentials=Depends(bearer)) -> None:
+        given = credentials.credentials if credentials else None
+        if not tokens_match(given, token):
+            detail = "Send the token as 'Authorization: Bearer <token>'."
+            raise HTTPException(401, detail, {"WWW-Authenticate": "Bearer"})
+
+    return require_token
+
+
+def add_route(api: Any, spec: FunctionSpec, show_errors: bool, dependencies: list[Any]) -> None:
     from fastapi import Body, HTTPException
     from pydantic import create_model
 
@@ -61,17 +78,21 @@ def add_route(api: Any, spec: FunctionSpec, show_errors: bool) -> None:
 
     # The body model is built at runtime, so it is attached after the function is defined.
     endpoint.__annotations__["payload"] = model
-    api.post(f"/{spec.name}", name=spec.name, summary=spec.summary or None, description=spec.description or None)(
-        endpoint
-    )
+    api.post(
+        f"/{spec.name}",
+        name=spec.name,
+        summary=spec.summary or None,
+        description=spec.description or None,
+        dependencies=dependencies,
+    )(endpoint)
 
 
-def serve_api(specs: list[FunctionSpec], title: str, host: str, port: int) -> None:
+def serve_api(specs: list[FunctionSpec], title: str, host: str, port: int, token: str | None = None) -> None:
     try:
         import uvicorn
     except ImportError as error:
         raise SystemExit(INSTALL_HINT) from error
 
-    warn_if_public(host, "REST API")
+    warn_if_public(host, "REST API", protected=token is not None)
     print(f"anyface: REST API running at http://{host}:{port}  (docs at /docs, Ctrl+C to stop)")
-    uvicorn.run(create_api(specs, title, bind_host=host), host=host, port=port, log_level="warning")
+    uvicorn.run(create_api(specs, title, bind_host=host, token=token), host=host, port=port, log_level="warning")
