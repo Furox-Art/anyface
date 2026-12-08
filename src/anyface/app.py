@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TypeVar
 
+from anyface.security import DEFAULT_TOKEN_ENV, read_token
 from anyface.spec import FunctionSpec, build_spec
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -44,14 +45,15 @@ class App:
             return run_cli(specs, argv, prog=prog)
 
         options = parse_server_options(argv, prog)
+        token = read_token(options.token_env) if options.token_env else None
         if options.web:
             from anyface.web import serve_web
 
-            serve_web(specs, title, options.host, options.port)
+            serve_web(specs, title, options.host, options.port, token)
         elif options.api:
             from anyface.rest import serve_api
 
-            serve_api(specs, title, options.host, options.port)
+            serve_api(specs, title, options.host, options.port, token)
         else:
             from anyface.mcp_server import serve_mcp
 
@@ -67,4 +69,14 @@ def parse_server_options(argv: list[str], prog: str) -> argparse.Namespace:
     mode.add_argument("--mcp", action="store_true", help="serve an MCP server over stdio")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--token-env",
+        nargs="?",
+        const=DEFAULT_TOKEN_ENV,
+        metavar="NAME",
+        help=f"require the token stored in environment variable NAME (default {DEFAULT_TOKEN_ENV})",
+    )
+    options = parser.parse_args(argv)
+    if options.mcp and options.token_env:
+        parser.error("--token-env protects --web and --api; an MCP server over stdio is already private.")
+    return options
