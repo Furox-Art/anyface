@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 - `--token-env [NAME]` requires a token, read from an environment variable (`ANYFACE_TOKEN` by default), before `--web` or `--api` runs anything. The web form gets a login page with an `HttpOnly`, `SameSite=Strict` session cookie, and the REST API takes `Authorization: Bearer <token>`, with an Authorize button in `/docs`.
+- `datetime.date` and `datetime.datetime` parameters work in the CLI, web form, REST API and MCP tools.
 
 ### Changed
 - Results that are dataclasses, Pydantic models, generators, dates or times are shown as JSON instead of their Python repr.

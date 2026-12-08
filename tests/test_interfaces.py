@@ -1,7 +1,11 @@
 import asyncio
+from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
 from enum import Enum
+from html import unescape
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 
 import pytest
 
@@ -61,7 +65,6 @@ def test_cli_parameter_named_command_does_not_clash_with_subcommands(capsys):
 def test_results_are_shown_as_json_whatever_their_shape():
     import json
     from dataclasses import dataclass
-    from datetime import date
 
     from anyface.output import to_text
 
@@ -226,3 +229,124 @@ def test_mcp_server_lists_and_calls_tools():
 
     result = asyncio.run(server.call_tool("shout", {"text": "hi", "exclaim": True}))
     assert "HI!" in str(result)
+
+
+@pytest.fixture
+def schedule_app():
+    app = App()
+    schedule_zone = timezone(timedelta(hours=5, minutes=30), "Schedule Time")
+
+    @app
+    def schedule(
+        day: date,
+        starts_at: datetime = datetime(2026, 12, 8, 14, 30, tzinfo=schedule_zone),
+        ends_at: datetime | None = datetime(2026, 12, 8, 16, 30, 15),
+    ) -> dict:
+        assert type(day) is date
+        return {"day": day, "starts_at": starts_at, "ends_at": ends_at, "zone": starts_at.tzname()}
+
+    return app
+
+
+def test_cli_parses_dates_and_utc_timestamps(schedule_app, capsys):
+    result = schedule_app.run(["2026-12-08", "--starts-at", "2026-12-08T09:00:00Z"])
+    assert result["day"] == date(2026, 12, 8)
+    assert result["starts_at"] == datetime(2026, 12, 8, 9, tzinfo=timezone.utc)
+    assert '"starts_at": "2026-12-08T09:00:00+00:00"' in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        schedule_app.run(["2026-12-08", "--starts-at", "2026-12-08T25:00"])
+    assert "starts_at:" in capsys.readouterr().err
+
+
+def test_web_date_controls_parse_values_and_keep_timezone_default(schedule_app):
+    path = "/run/schedule"
+    content_type = "application/x-www-form-urlencoded"
+    with closing(WebApp(list(schedule_app.specs.values()), "Schedule")) as web:
+        form = web.handle_get(path).body.decode()
+        assert 'type="date" id="day" name="day" value="" required' in form
+        assert 'type="datetime-local" step="any" id="starts_at" name="starts_at" value=""' in form
+        assert 'name="ends_at" value="2026-12-08T16:30:15"' in form
+
+        result = web.handle_post(path, content_type, b"day=2026-12-08&starts_at=&ends_at=2026-12-08T17%3A45").body
+        page = unescape(result.decode())
+        assert '"day": "2026-12-08"' in page
+        assert '"starts_at": "2026-12-08T14:30:00+05:30"' in page
+        assert '"zone": "Schedule Time"' in page
+        assert '"ends_at": "2026-12-08T17:45:00"' in page
+
+        invalid = web.handle_post(path, content_type, b"day=2026-02-29&starts_at=2026-12-08T25:00")
+        assert 'class="field-error">day:' in invalid.body.decode()
+        assert 'class="field-error">starts_at:' in invalid.body.decode()
+
+
+@pytest.mark.parametrize(
+    ("microsecond", "rendered_value", "submitted_value"),
+    [(100000, "2026-12-08T16:30:15.100", "2026-12-08T16:30:15.1"), (100001, "", "")],
+)
+def test_web_fractional_datetime_defaults(microsecond, rendered_value, submitted_value):
+    app = App()
+    default = datetime(2026, 12, 8, 16, 30, 15, microsecond)
+
+    @app
+    def schedule(when: datetime = default) -> datetime:
+        return when
+
+    with closing(WebApp(list(app.specs.values()), "Schedule")) as web:
+        form = web.handle_get("/run/schedule").body.decode()
+        assert f'name="when" value="{rendered_value}"' in form
+        body = urlencode({"when": submitted_value}).encode()
+        result = web.handle_post("/run/schedule", "application/x-www-form-urlencoded", body)
+        assert f"<pre>{default.isoformat()}</pre>" in result.body.decode()
+
+
+def test_rest_date_schema_and_validation(schedule_app):
+    from fastapi.testclient import TestClient
+
+    from anyface.rest import create_api
+
+    api = create_api(list(schedule_app.specs.values()), "Schedule")
+    schema = api.openapi()["components"]["schemas"]["schedule_input"]
+    properties = schema["properties"]
+    assert properties["day"]["format"] == "date"
+    assert properties["starts_at"]["format"] == "date-time"
+    assert properties["starts_at"]["default"] == "2026-12-08T14:30:00+05:30"
+    assert {item["type"] for item in properties["ends_at"]["anyOf"]} == {"string", "null"}
+    assert properties["ends_at"]["default"] == "2026-12-08T16:30:15"
+
+    client = TestClient(api, base_url="http://localhost")
+    response = client.post("/schedule", json={"day": "2026-12-08"})
+    assert response.json()["result"]["ends_at"] == "2026-12-08T16:30:15"
+    response = client.post("/schedule", json={"day": "2026-12-08", "ends_at": None})
+    assert response.json() == {
+        "result": {
+            "day": "2026-12-08",
+            "starts_at": "2026-12-08T14:30:00+05:30",
+            "ends_at": None,
+            "zone": "Schedule Time",
+        }
+    }
+    response = client.post("/schedule", json={"day": "2026-12-08", "starts_at": "2026-12-08T25:00:00Z"})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "starts_at"]
+
+
+def test_mcp_date_schema_and_validation(schedule_app):
+    try:
+        from mcp.server.mcpserver.exceptions import ToolError
+    except ImportError:
+        from mcp.server.fastmcp.exceptions import ToolError
+
+    from anyface.mcp_server import create_mcp
+
+    server = create_mcp(list(schedule_app.specs.values()), "Schedule")
+    (tool,) = asyncio.run(server.list_tools())
+    schema = tool.input_schema if hasattr(tool, "input_schema") else tool.inputSchema
+    assert schema["properties"]["day"]["format"] == "date"
+    assert schema["properties"]["starts_at"]["format"] == "date-time"
+    assert schema["properties"]["starts_at"]["default"] == "2026-12-08T14:30:00+05:30"
+
+    result = asyncio.run(server.call_tool("schedule", {"day": "2026-12-08", "ends_at": "2026-12-08T11:00:00Z"}))
+    assert "Schedule Time" in str(result)
+    assert "2026-12-08T11:00:00+00:00" in str(result)
+    with pytest.raises(ToolError, match="day"):
+        asyncio.run(server.call_tool("schedule", {"day": "2026-02-29"}))

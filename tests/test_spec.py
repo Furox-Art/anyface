@@ -1,10 +1,11 @@
+from datetime import date, datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Annotated, Literal, Optional
 
 import pytest
 
-from anyface.spec import ConversionError, UnsupportedTypeError, build_spec
+from anyface.spec import ConversionError, UnsupportedTypeError, build_spec, convert_value
 
 
 class Color(Enum):
@@ -63,6 +64,48 @@ def test_conversion_from_text_and_json_values():
         params["width"].convert("wide")
     with pytest.raises(ConversionError, match="not one of: fast, best"):
         params["mode"].convert("slow")
+
+
+def test_temporal_parameters_parse_iso_values_and_reject_invalid_ones():
+    def schedule(day=date(2026, 12, 8), starts_at: datetime | None = None):
+        pass
+
+    day, starts_at = build_spec(schedule).params
+    assert (starts_at.kind, day.kind) == ("datetime", "date")
+    assert day.convert("2024-02-29") == date(2024, 2, 29)
+    assert starts_at.convert("2026-12-08T14:30") == datetime(2026, 12, 8, 14, 30)
+    assert starts_at.convert("2026-12-08T14:30:00+05:30").utcoffset() == timedelta(hours=5, minutes=30)
+    assert starts_at.convert("2026-12-08T14:30:00Z").tzinfo is timezone.utc
+    with pytest.raises(ConversionError, match="day"):
+        day.convert("2026-02-29")
+    with pytest.raises(ConversionError, match="day"):
+        day.convert(datetime(2026, 12, 8, 14, 30))
+    with pytest.raises(ConversionError, match="starts_at"):
+        starts_at.convert("2026-12-08T25:00")
+    with pytest.raises(ConversionError, match="starts_at"):
+        starts_at.convert("2026-12-08Z")
+
+
+@pytest.mark.parametrize(
+    ("fraction", "microsecond"),
+    [
+        ("1", 100000),
+        ("12", 120000),
+        ("123", 123000),
+        ("1234", 123400),
+        ("12345", 123450),
+        ("123456", 123456),
+        ("1234567", 123456),
+    ],
+)
+@pytest.mark.parametrize(
+    ("suffix", "offset"),
+    [("", None), ("Z", timedelta(0)), ("+05:30", timedelta(hours=5, minutes=30)), ("-04:00", timedelta(hours=-4))],
+)
+def test_datetime_fractional_seconds(fraction, microsecond, suffix, offset):
+    value = convert_value(f"2026-12-08T14:30:15.{fraction}{suffix}", "datetime", "starts_at")
+    assert value.replace(tzinfo=None) == datetime(2026, 12, 8, 14, 30, 15, microsecond)
+    assert value.utcoffset() == offset
 
 
 def test_help_text_comes_from_google_and_numpy_docstrings():

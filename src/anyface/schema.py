@@ -1,7 +1,7 @@
 import enum
 from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from anyface.output import to_jsonable
 from anyface.spec import FunctionSpec, Param
@@ -15,14 +15,20 @@ def json_type(param: Param) -> Any:
         base = Literal[values]
     elif param.kind == "list":
         base = list[JSON_TYPES[param.item_kind]]
+    elif param.kind in ("date", "datetime"):
+        base = Annotated[param.base_type, BeforeValidator(param.convert)]
     else:
         base = JSON_TYPES[param.kind]
     return base | None if param.optional else base
 
 
 def json_default(param: Param) -> Any:
+    if param.required:
+        return ...
+    if param.kind in ("date", "datetime"):
+        return param.default
     # Defaults go into the JSON schema as they are, so Path and Enum values become plain strings.
-    return ... if param.required else to_jsonable(param.default)
+    return to_jsonable(param.default)
 
 
 def json_field(param: Param) -> Any:

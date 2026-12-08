@@ -178,7 +178,6 @@ class WebApp:
             return lines or None
         if not text.strip():
             return None
-        # Text is passed on exactly as typed; only numbers, paths and choices are trimmed.
         return text if param.kind == "str" else text.strip()
 
     def save_upload(self, filename: str, content: bytes) -> Path:
@@ -281,6 +280,10 @@ def render_control(param: Param, text: str) -> str:
     if param.kind in ("int", "float"):
         step = "1" if param.kind == "int" else "any"
         return f'<input type="number" step="{step}" id="{name}" name="{name}" value="{escape(text)}"{required}>'
+    if param.kind == "date":
+        return f'<input type="date" id="{name}" name="{name}" value="{escape(text)}"{required}>'
+    if param.kind == "datetime":
+        return f'<input type="datetime-local" step="any" id="{name}" name="{name}" value="{escape(text)}"{required}>'
     return f'<input type="text" id="{name}" name="{name}" value="{escape(text)}"{required}>'
 
 
@@ -291,6 +294,13 @@ def current_text(param: Param, fields: Fields) -> str:
         return ""
     if param.kind == "list":
         return "\n".join(map(str, param.default))
+    if param.kind in ("date", "datetime") and isinstance(param.default, param.base_type):
+        if param.kind == "datetime":
+            if param.default.utcoffset() is not None or param.default.microsecond % 1000:
+                return ""
+            timespec = "milliseconds" if param.default.microsecond else "seconds"
+            return param.default.isoformat(timespec=timespec)
+        return param.default.isoformat()
     return choice_label(param.default)
 
 
