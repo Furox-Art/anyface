@@ -292,7 +292,8 @@ Contributions of all kinds are welcome: bug reports, ideas, documentation and co
 
 - **New here?** Issues labelled [good first issue][good-first-issue-link] are small, well-defined starting points.
 - **Want something bigger?** Issues labelled [help wanted][help-wanted-link] follow the [roadmap](#9-roadmap).
-- **Found a bug or have an idea?** [Open an issue][new-issue-link].
+- **Have a question, or built something with anyface?** Start a thread in [Discussions][discussions-link].
+- **Found a bug or have a concrete feature request?** [Open an issue][new-issue-link].
 
 [CONTRIBUTING.md][contributing-link] covers setup, code style and the branch workflow. Please report security problems privately, as [SECURITY.md][security-link] describes.
 
@@ -315,6 +316,7 @@ anyface is [MIT][license-link] licensed. Copyright © 2026 Tejo Sridhar M V S.
 [good-first-issue-link]: https://github.com/Tejo0507/anyface/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22
 [help-wanted-link]: https://github.com/Tejo0507/anyface/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22
 [new-issue-link]: https://github.com/Tejo0507/anyface/issues/new/choose
+[discussions-link]: https://github.com/Tejo0507/anyface/discussions
 [ci-shield]: https://img.shields.io/github/actions/workflow/status/Tejo0507/anyface/ci.yml?branch=main&label=CI&style=flat-square
 [ci-link]: https://github.com/Tejo0507/anyface/actions/workflows/ci.yml
 [python-shield]: https://img.shields.io/badge/python-3.10%20to%203.14-3776AB?style=flat-square&logo=python&logoColor=white
