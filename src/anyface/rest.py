@@ -30,7 +30,7 @@ def create_api(specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.
     def home() -> RedirectResponse:
         return RedirectResponse("/docs")
 
-    @api.get("/health", include_in_schema=False)
+    @api.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
     def health() -> JSONResponse:
         return JSONResponse({"status": "ok"})
 

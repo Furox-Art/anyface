@@ -87,22 +87,22 @@ def test_cli_rejects_bad_values():
 
 
 def test_web_form_runs_function_and_shows_errors():
-    web = WebApp(list(make_app().specs.values()), "Tools")
+    with closing(WebApp(list(make_app().specs.values()), "Tools")) as web:
 
-    index = web.handle_get("/").body.decode()
-    assert "/run/shout" in index and "/run/line_count" in index
+        index = web.handle_get("/").body.decode()
+        assert "/run/shout" in index and "/run/line_count" in index
 
-    form = web.handle_get("/run/shout").body.decode()
-    assert 'name="times"' in form and 'type="checkbox"' in form and "<option selected>upper</option>" in form
+        form = web.handle_get("/run/shout").body.decode()
+        assert 'name="times"' in form and 'type="checkbox"' in form and "<option selected>upper</option>" in form
 
-    result = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=hey&times=2&exclaim=on")
-    assert "HEY HEY!" in result.body.decode()
+        result = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=hey&times=2&exclaim=on")
+        assert "HEY HEY!" in result.body.decode()
 
-    missing = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=&times=2")
-    assert "This field is required." in missing.body.decode()
+        missing = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=&times=2")
+        assert "This field is required." in missing.body.decode()
 
-    spaced = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=+a++b+&case=lower")
-    assert "<pre> a  b </pre>" in spaced.body.decode()
+        spaced = web.handle_post("/run/shout", "application/x-www-form-urlencoded", b"text=+a++b+&case=lower")
+        assert "<pre> a  b </pre>" in spaced.body.decode()
 
 
 def test_web_form_remembers_an_unchecked_box():
