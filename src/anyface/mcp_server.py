@@ -8,7 +8,7 @@ from typing import Any
 from anyface.output import to_jsonable
 from anyface.spec import FunctionSpec
 
-INSTALL_HINT = 'The MCP server needs extra packages. Install them with: pip install "anyface[mcp]"'
+INSTALL_HINT = 'The MCP server needs extra packages. Install them with: pip install "anyface-py[mcp]"'
 
 
 def create_mcp(specs: list[FunctionSpec], title: str) -> Any:

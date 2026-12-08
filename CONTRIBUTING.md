@@ -57,6 +57,22 @@ CI runs the same checks on Python 3.10 to 3.14 on Linux, and on Windows and macO
 
 A new interface is one new adapter that reads `FunctionSpec`. Nothing else has to change.
 
+## Releasing (maintainers)
+
+anyface follows [Semantic Versioning](https://semver.org/). While it's below 1.0, a minor bump (0.1 to 0.2) may change behavior, and a patch bump (0.1.0 to 0.1.1) only fixes bugs.
+
+1. On a `chore/release-X.Y.Z` branch, set `__version__` in `src/anyface/__init__.py`. That's the only place the version lives.
+2. In `CHANGELOG.md`, move the `Unreleased` notes under a new `## [X.Y.Z] - YYYY-MM-DD` heading, and update the links at the bottom.
+3. Merge the branch through a pull request.
+4. Tag the merge commit on `main` and push the tag:
+
+   ```text
+   git tag -a vX.Y.Z -m "anyface X.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+The release workflow then tests and builds the package, checks that the tag matches the version, publishes to PyPI through trusted publishing, and creates the GitHub release using that version's changelog notes.
+
 ## Reporting security issues
 
 Please follow [SECURITY.md](SECURITY.md) and don't open a public issue.

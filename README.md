@@ -4,13 +4,15 @@
 
 **Write a Python function once. Get a CLI, a web form, a REST API and an MCP tool.**
 
-[Quick Start](#2-quick-start) · [Usage](#4-usage) · [Security](#6-security) · [Contributing](CONTRIBUTING.md) · [Issues][issues-link]
+[Quick Start](#2-quick-start) · [Usage](#4-usage) · [Security](#6-security) · [Contributing][contributing-link] · [Issues][issues-link]
 
 </div>
 
 <div align="center">
 
+[![][pypi-shield]][pypi-link]
 [![][ci-shield]][ci-link]
+[![][stars-shield]][stars-link]
 [![][python-shield]][python-link]
 [![][deps-shield]][deps-link]
 [![][mcp-shield]][mcp-link]
@@ -21,7 +23,7 @@
 
 <div align="center">
 
-![anyface turning one function into a CLI, a web form, a REST API and an MCP tool](docs/demo.gif)
+![anyface turning one function into a CLI, a web form, a REST API and an MCP tool](https://raw.githubusercontent.com/Tejo0507/anyface/main/docs/demo.gif)
 
 </div>
 
@@ -42,7 +44,7 @@ anyface is a **small Python framework that turns a plain, type-hinted function i
 ## `2` [Quick Start](#2-quick-start)
 
 ```bash
-pip install "anyface[all]"
+pip install "anyface-py[all]"
 ```
 
 ```python
@@ -80,11 +82,14 @@ anyface needs Python 3.10 or newer.
 ### Using pip
 
 ```bash
-pip install anyface             # CLI and web form, no dependencies
-pip install "anyface[api]"      # adds the REST API (FastAPI and Uvicorn)
-pip install "anyface[mcp]"      # adds the MCP server
-pip install "anyface[all]"      # everything
+pip install anyface-py             # CLI and web form, no dependencies
+pip install "anyface-py[api]"      # adds the REST API (FastAPI and Uvicorn)
+pip install "anyface-py[mcp]"      # adds the MCP server
+pip install "anyface-py[all]"      # everything
 ```
+
+> [!NOTE]
+> The package is called **`anyface-py`** on PyPI, because PyPI treats `anyface` as too close to an unrelated package. Everything else is `anyface`: you write `from anyface import anyface`, and the command is `anyface`.
 
 ### Development installation
 
@@ -226,7 +231,7 @@ anyface is built for running your own functions on your own machine, and the def
 > [!WARNING]
 > anyface has **no authentication**. If you start a server with `--host 0.0.0.0`, anyone who can reach your machine can run your functions, and anyface prints a warning when you do. `Path` parameters are real file paths, so through the REST API and MCP, the caller chooses which file your function reads.
 
-The full policy, and how to report a vulnerability privately, are in [SECURITY.md](SECURITY.md).
+The full policy, and how to report a vulnerability privately, are in [SECURITY.md][security-link].
 
 ## `7` [Comparison](#7-comparison)
 
@@ -268,23 +273,44 @@ Suggestions are welcome in [Issues][issues-link].
 
 ## `10` [Contributing](#10-contributing)
 
-Contributions of all kinds are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, code style and the branch workflow. Please report security problems privately, as [SECURITY.md](SECURITY.md) describes.
+Contributions of all kinds are welcome: bug reports, ideas, documentation and code.
+
+- **New here?** Issues labelled [good first issue][good-first-issue-link] are small, well-defined starting points.
+- **Want something bigger?** Issues labelled [help wanted][help-wanted-link] follow the [roadmap](#9-roadmap).
+- **Found a bug or have an idea?** [Open an issue][new-issue-link].
+
+[CONTRIBUTING.md][contributing-link] covers setup, code style and the branch workflow. Please report security problems privately, as [SECURITY.md][security-link] describes.
+
+### Support the project
+
+If anyface saves you time, please **[star the repository][stars-link]** on GitHub. Stars help other developers find the project and show that it is worth maintaining. Sharing it with a colleague who writes Python scripts helps too.
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Tejo0507/anyface&type=Date)](https://star-history.com/#Tejo0507/anyface&Date)
 
 ## License
 
-anyface is [MIT](LICENSE) licensed. Copyright © 2026 Tejo Sridhar M V S.
+anyface is [MIT][license-link] licensed. Copyright © 2026 Tejo Sridhar M V S.
 
 <!-- LINK GROUP -->
 
+[pypi-shield]: https://img.shields.io/pypi/v/anyface-py?style=flat-square&label=PyPI&color=3775A9
+[pypi-link]: https://pypi.org/project/anyface-py/
+[stars-shield]: https://img.shields.io/github/stars/Tejo0507/anyface?style=flat-square&label=stars
+[stars-link]: https://github.com/Tejo0507/anyface/stargazers
+[good-first-issue-link]: https://github.com/Tejo0507/anyface/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22
+[help-wanted-link]: https://github.com/Tejo0507/anyface/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22
+[new-issue-link]: https://github.com/Tejo0507/anyface/issues/new/choose
 [ci-shield]: https://img.shields.io/github/actions/workflow/status/Tejo0507/anyface/ci.yml?branch=main&label=CI&style=flat-square
 [ci-link]: https://github.com/Tejo0507/anyface/actions/workflows/ci.yml
 [python-shield]: https://img.shields.io/badge/python-3.10%20to%203.14-3776AB?style=flat-square&logo=python&logoColor=white
 [python-link]: https://www.python.org/downloads/
 [deps-shield]: https://img.shields.io/badge/core%20dependencies-none-2ea44f?style=flat-square
-[deps-link]: pyproject.toml
+[deps-link]: https://github.com/Tejo0507/anyface/blob/main/pyproject.toml
 [mcp-shield]: https://img.shields.io/badge/MCP-supported-5865F2?style=flat-square
 [mcp-link]: https://modelcontextprotocol.io/
 [license-shield]: https://img.shields.io/badge/license-MIT-blue?style=flat-square
-[license-link]: LICENSE
+[license-link]: https://github.com/Tejo0507/anyface/blob/main/LICENSE
+[contributing-link]: https://github.com/Tejo0507/anyface/blob/main/CONTRIBUTING.md
+[security-link]: https://github.com/Tejo0507/anyface/blob/main/SECURITY.md
 [status-shield]: https://img.shields.io/badge/status-alpha-orange?style=flat-square
 [issues-link]: https://github.com/Tejo0507/anyface/issues
