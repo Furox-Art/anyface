@@ -2,7 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - Unreleased
+## [Unreleased]
+
+## [0.1.0] - 2026-12-08
+
+The first public release.
 
 ### Added
 - `@anyface` decorator and `anyface.run()`, which turn one function into a CLI, a web form (`--web`), a REST API (`--api`) and an MCP server (`--mcp`).
@@ -16,3 +20,6 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Servers listen on localhost by default and reject foreign `Host` headers, which blocks DNS rebinding.
 - The web form rejects cross-site submissions, limits upload size, and sends strict security headers.
 - A warning is printed when a server listens on a non-local address.
+
+[Unreleased]: https://github.com/Tejo0507/anyface/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Tejo0507/anyface/releases/tag/v0.1.0
