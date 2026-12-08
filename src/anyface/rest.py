@@ -7,7 +7,7 @@ from anyface.output import to_jsonable
 from anyface.security import is_local, is_trusted_host, trusted_hosts, warn_if_public
 from anyface.spec import ConversionError, FunctionSpec
 
-INSTALL_HINT = 'The REST API needs extra packages. Install them with: pip install "anyface[api]"'
+INSTALL_HINT = 'The REST API needs extra packages. Install them with: pip install "anyface-py[api]"'
 
 
 def create_api(specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.1") -> Any:
