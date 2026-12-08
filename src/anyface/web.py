@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import email.policy
+import hashlib
+import hmac
 import mimetypes
 import secrets
 import tempfile
@@ -9,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from email.parser import BytesParser
 from html import escape
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
@@ -17,12 +20,21 @@ from typing import Any
 from urllib.parse import parse_qs, quote, unquote
 
 from anyface.output import to_text
-from anyface.security import is_same_origin, is_trusted_host, trusted_hosts, warn_if_public
+from anyface.security import (
+    bearer_token,
+    is_same_origin,
+    is_trusted_host,
+    tokens_match,
+    trusted_hosts,
+    warn_if_public,
+)
 from anyface.spec import ConversionError, FunctionSpec, Param, choice_label
 
 PAGE = Template(resources.files("anyface").joinpath("templates/page.html").read_text(encoding="utf-8"))
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"}
 MAX_BODY_BYTES = 200 * 1024 * 1024
+SESSION_COOKIE = "anyface_session"
+OPEN_PATHS = {"/login", "/favicon.ico"}
 
 SECURITY_HEADERS = (
     ("X-Content-Type-Options", "nosniff"),
@@ -48,16 +60,23 @@ class Response:
 
 
 class WebApp:
-    def __init__(self, specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.1") -> None:
+    def __init__(
+        self, specs: list[FunctionSpec], title: str, bind_host: str = "127.0.0.1", token: str | None = None
+    ) -> None:
         self.specs = {spec.name: spec for spec in specs}
         self.title = title
         self.allowed_hosts = trusted_hosts(bind_host)
+        self.token = token
+        self.session = session_value(token) if token else None
         self.downloads: dict[str, Path] = {}
         self._upload_dir = tempfile.TemporaryDirectory(prefix="anyface-")
         self.upload_dir = Path(self._upload_dir.name)
 
     def close(self) -> None:
         self._upload_dir.cleanup()
+
+    def guard(self, method: str, path: str, headers: Mapping[str, str]) -> Response | None:
+        return self.check_request(method, headers) or self.require_login(method, path, headers)
 
     def check_request(self, method: str, headers: Mapping[str, str]) -> Response | None:
         if not is_trusted_host(headers.get("Host"), self.allowed_hosts):
@@ -67,8 +86,30 @@ class WebApp:
             return message_page(403, "Blocked", "This form can only be submitted from its own page.")
         return None
 
+    def require_login(self, method: str, path: str, headers: Mapping[str, str]) -> Response | None:
+        if self.token is None or clean_path(path) in OPEN_PATHS or self.is_logged_in(headers):
+            return None
+        if method == "POST":
+            return message_page(401, "Log in first", "Your session has ended. Log in again, then run the form.")
+        return redirect("/login")
+
+    def is_logged_in(self, headers: Mapping[str, str]) -> bool:
+        cookie = SimpleCookie(headers.get("Cookie") or "").get(SESSION_COOKIE)
+        if cookie is not None and tokens_match(cookie.value, self.session):
+            return True
+        return tokens_match(bearer_token(headers.get("Authorization")), self.token)
+
+    def log_in(self, fields: Fields) -> Response:
+        if not tokens_match(first(fields, "token").strip(), self.token):
+            return login_page("That token is not right.", status=401)
+        # HttpOnly hides the cookie from scripts; SameSite=Strict keeps other sites from sending it.
+        cookie = f"{SESSION_COOKIE}={self.session}; HttpOnly; SameSite=Strict; Path=/"
+        return redirect("/", (("Set-Cookie", cookie),))
+
     def handle_get(self, path: str) -> Response:
-        path = unquote(path.split("?")[0])
+        path = clean_path(path)
+        if path == "/login":
+            return login_page() if self.token else redirect("/")
         if path == "/":
             if len(self.specs) == 1:
                 return self.form_page(next(iter(self.specs.values())))
@@ -82,7 +123,9 @@ class WebApp:
         return not_found()
 
     def handle_post(self, path: str, content_type: str, body: bytes) -> Response:
-        path = unquote(path.split("?")[0])
+        path = clean_path(path)
+        if path == "/login" and self.token:
+            return self.log_in(parse_form(content_type, body)[0])
         spec = self.specs.get(path.removeprefix("/run/")) if path.startswith("/run/") else None
         if spec is None:
             return not_found()
@@ -264,6 +307,31 @@ def message_page(status: int, title: str, message: str) -> Response:
     return page(title, f"<h1>{escape(title)}</h1><p>{escape(message)}</p>", status=status)
 
 
+def login_page(error: str = "", status: int = 200) -> Response:
+    error_html = f'<p class="field-error">{escape(error)}</p>' if error else ""
+    body = (
+        "<h1>Log in</h1><p>This server asks for a token before it runs anything.</p>"
+        '<form class="card" method="post" action="/login">'
+        '<div class="field"><label for="token">Token</label>'
+        '<input type="password" id="token" name="token" autocomplete="current-password" required autofocus>'
+        f'{error_html}</div><button type="submit">Log in</button></form>'
+    )
+    return page("Log in", body, status=status)
+
+
+def session_value(token: str) -> str:
+    # The cookie holds a value derived from the token, so the token itself never sits in the browser.
+    return hmac.new(token.encode(), b"anyface web session", hashlib.sha256).hexdigest()
+
+
+def redirect(location: str, headers: tuple[tuple[str, str], ...] = ()) -> Response:
+    return Response(303, b"", headers=(("Location", location), *headers))
+
+
+def clean_path(path: str) -> str:
+    return unquote(path.split("?")[0])
+
+
 def not_found() -> Response:
     return page("Not found", '<h1>Not found</h1><p><a href="/">Back to the start</a></p>', status=404)
 
@@ -306,14 +374,14 @@ def parse_form(content_type: str, body: bytes) -> tuple[Fields, Files]:
 def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            self.send(app.check_request("GET", self.headers) or app.handle_get(self.path))
+            self.send(app.guard("GET", self.path, self.headers) or app.handle_get(self.path))
 
         def do_HEAD(self) -> None:
             # Link checkers and uptime monitors use HEAD: same headers as GET, no body.
-            self.send(app.check_request("GET", self.headers) or app.handle_get(self.path), with_body=False)
+            self.send(app.guard("GET", self.path, self.headers) or app.handle_get(self.path), with_body=False)
 
         def do_POST(self) -> None:
-            rejected = app.check_request("POST", self.headers)
+            rejected = app.guard("POST", self.path, self.headers)
             if rejected:
                 self.send(rejected)
                 return
@@ -345,15 +413,15 @@ def make_handler(app: WebApp) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve_web(specs: list[FunctionSpec], title: str, host: str, port: int) -> None:
-    app = WebApp(specs, title, bind_host=host)
+def serve_web(specs: list[FunctionSpec], title: str, host: str, port: int, token: str | None = None) -> None:
+    app = WebApp(specs, title, bind_host=host, token=token)
     try:
         server = ThreadingHTTPServer((host, port), make_handler(app))
     except OSError as error:
         app.close()
         raise SystemExit(f"anyface: can't use port {port} ({error.strerror}). Pick another one with --port.") from None
 
-    warn_if_public(host, "web form")
+    warn_if_public(host, "web form", protected=token is not None)
     print(f"anyface: web form running at http://{display_host(host)}:{port}  (Ctrl+C to stop)")
     try:
         server.serve_forever()
