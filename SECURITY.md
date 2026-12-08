@@ -22,7 +22,9 @@ anyface is built for running your own functions on your own machine. By default:
 
 ## What you are responsible for
 
-- **There is no login.** If you start a server with `--host 0.0.0.0` (or any non-local address), anyone who can reach that address can run your functions. anyface prints a warning when you do this. Only do it on a network you trust, or put an authenticating proxy in front.
+- **Login is opt-in.** If you start a server with `--host 0.0.0.0` (or any non-local address) without `--token-env`, anyone who can reach that address can run your functions, and anyface prints a warning. With `--token-env`, the web form asks for the token and the REST API wants `Authorization: Bearer <token>`.
+- **anyface serves plain HTTP.** On an untrusted network, put a TLS proxy in front, or the token and your data can be read in transit.
+- **Keep the token secret and long.** It is read only from an environment variable, must be at least 16 characters, and is compared in constant time. Anyone who has it can run your functions.
 - **`Path` parameters are real file paths.** Through the REST API and MCP, the caller chooses the path, and your function can read whatever that path points to. Validate paths inside your function if that matters.
 - **MCP gives an AI assistant your function.** Whatever the function can do, the assistant can ask it to do. Expose only functions you're comfortable with.
 - **Error messages are shown to local callers.** On a non-local REST bind, the API returns a generic message instead and logs the details to your terminal. The web form always shows the error message.
